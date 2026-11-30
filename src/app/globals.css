@@ -1,1 +1,73 @@
 @import "tailwindcss";
+
+:root {
+	--background: #f7f8fa;
+	--surface: #ffffff;
+	--text: #202523;
+	--muted: #616963;
+	--border: #dce1dd;
+	--accent: #216849;
+	--highlight: #edf5ef;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font-family: "Segoe UI", sans-serif; font-size: 15px; line-height: 1.5; }
+button, input, select { font: inherit; }
+button, input, select { min-height: 44px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+button { padding: 8px 16px; cursor: pointer; font-weight: 600; }
+button:hover { background: #e9eeeb; }
+button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+button.primary:hover { background: #184d36; }
+input, select { width: 100%; padding: 9px 12px; min-width: 0; }
+:focus-visible { outline: 3px solid #a35416; outline-offset: 3px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 30px; font-weight: 650; }
+h2 { font-size: 19px; font-weight: 650; }
+label { display: block; font-size: 14px; font-weight: 600; }
+.shell { max-width: 1120px; margin: auto; padding: 36px 28px; }
+.topbar, .week-heading, .account, .actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.topbar { padding-bottom: 28px; border-bottom: 1px solid var(--border); }
+.eyebrow { color: var(--muted); font-size: 13px; margin-bottom: 5px; }
+.badge { display: inline-block; margin-left: 8px; padding: 2px 7px; background: #fff3da; color: #77500a; border-radius: 4px; font-size: 12px; }
+.muted { color: var(--muted); }
+.week-heading { margin: 30px 0 20px; }
+.week-picker { width: 190px; color: var(--muted); }
+.week-picker input { margin-top: 5px; }
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 30px; border-block: 1px solid var(--border); padding: 20px 0; gap: 20px; }
+.summary dt { color: var(--muted); font-size: 14px; }
+.summary dd { margin: 3px 0 0; font-size: 26px; font-weight: 650; }
+.summary dd span { font-size: 16px; color: var(--muted); font-weight: 400; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; align-items: start; }
+.leaderboard h2, .history h2 { margin-bottom: 16px; }
+.entry-panel { padding-left: 28px; border-left: 1px solid var(--border); }
+.entry-form label { margin-top: 16px; margin-bottom: 5px; }
+.entry-form .actions { margin-top: 20px; justify-content: flex-start; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+th, td { padding: 14px 12px; border-bottom: 1px solid var(--border); }
+thead th { color: var(--muted); font-size: 12px; font-weight: 600; background: #eef0f2; }
+tbody th { font-weight: 600; }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+.current-user { background: var(--highlight); }
+.you { color: var(--accent); font-size: 12px; font-weight: 400; display: inline-block; margin-left: 5px; }
+.history { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+.empty { padding: 24px 0; color: var(--muted); }
+.notice { color: var(--accent); margin-top: 12px; }
+.error { color: #a22323; margin-top: 12px; overflow-wrap: anywhere; }
+.login-shell { width: min(100%, 500px); margin: 12vh auto 0; padding: 28px; }
+.login-heading { padding-bottom: 28px; }
+.login-form { border-top: 1px solid var(--border); padding-top: 24px; }
+.login-form label { margin: 24px 0 6px; }
+.login-form button { margin-top: 20px; width: 100%; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 720px) {
+	.shell { padding: 24px 16px; }
+	.workspace { grid-template-columns: 1fr; gap: 28px; }
+	.entry-panel { padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+	.summary { gap: 12px; }
+	.summary dd { font-size: 21px; }
+	.account { width: 100%; }
+	.week-picker { width: 100%; }
+	th, td { padding: 12px 8px; }
+}

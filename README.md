@@ -10,9 +10,29 @@ A friendly team step-count challenge.
 
 ## Current State
 
-Fresh Next.js App Router project with TypeScript, Tailwind CSS, and ESLint.
-The home page is a minimal shell. Authentication, step entries, a leaderboard,
-database persistence, and automated tests are not implemented yet.
+Next.js App Router project with TypeScript, Tailwind CSS, and ESLint.
+
+- Demo sign-in with four team accounts and sign-out.
+- Daily entries with whole-number steps from 0 to 100,000, no future dates,
+	and one entry per account per day.
+- Monday-to-Sunday leaderboard with week selection, totals, days logged, and
+	shared ranks for ties. Members with zero total steps are shown as unranked.
+- Personal entry history with editing restricted to the signed-in demo account,
+	including validation in the save function.
+- Browser-local persistence across reloads and account switches; each tab has
+	its own session. Other tabs update when saved entries change.
+
+## Demo Limitations
+
+Sign-in is an account selector, not password-based authentication. Entries are
+stored in localStorage, and the selected account is stored in sessionStorage.
+Anyone with access to this browser can select another demo account or change
+browser data. Ownership checks are functional demo behavior, not a security
+boundary. Data is not shared across browsers or devices.
+
+Database persistence, real authentication, server-enforced authorization, and
+an automated test suite remain for later stages. Domain smoke checks, lint,
+production builds, and browser checks are used to verify this first layer.
 
 ## Development
 
@@ -36,7 +56,7 @@ npm start
 
 ## Delivery Stages
 
-1. Build the UI and basic functionality using local demo data. Any simulated
-	login and ownership controls at this stage are not production security.
+1. Base complete: UI and basic functionality using local demo data. Final visual
+   design and unique challenge features are still to be decided.
 2. Connect a database and enforce authentication and entry ownership on the server.
 3. Add automated tests for login, daily step entry, weekly ranking, and ownership.
