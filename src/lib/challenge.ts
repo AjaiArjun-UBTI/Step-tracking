@@ -28,6 +28,14 @@ export function weekStart(value: string): string {
   return shiftDate(value, -((day + 6) % 7));
 }
 
+export function dailyActivity(entries: StepEntry[], userId: string, start: string, days: number) {
+  return Array.from({ length: days }, (_, index) => {
+    const date = shiftDate(start, index);
+    const entry = entries.find((candidate) => candidate.userId === userId && candidate.date === date);
+    return { date, steps: entry?.steps ?? 0, logged: Boolean(entry) };
+  });
+}
+
 export function leaderboard(entries: StepEntry[], week: string) {
   const start = weekStart(week);
   const end = shiftDate(start, 6);

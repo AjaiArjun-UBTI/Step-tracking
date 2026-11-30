@@ -21,6 +21,14 @@ Next.js App Router project with TypeScript, Tailwind CSS, and ESLint.
 	including validation in the save function.
 - Browser-local persistence across reloads and account switches; each tab has
 	its own session. Other tabs update when saved entries change.
+- Responsive bento dashboard with weekly daily-step bars, a daily-goal line,
+	weekly totals, a seven-day average, goal days, and team rankings.
+- A monthly activity calendar with month navigation and a successful-day count.
+	A successful day has logged steps at or above the current daily goal.
+- An adjustable daily goal, initially 8,000 steps, saved per demo account in
+	browser storage. Changing the goal re-evaluates all displayed historical days;
+	historical goal versions are not stored. Zero-step entries are distinct from
+	missing entries, and all charts use real logged data, not sample results.
 
 ## Demo Limitations
 
@@ -56,7 +64,8 @@ npm start
 
 ## Delivery Stages
 
-1. Base complete: UI and basic functionality using local demo data. Final visual
-   design and unique challenge features are still to be decided.
+1. Base complete: UI and basic functionality using local demo data. The dashboard
+	now uses a bento layout with weekly charts and monthly goal tracking. Further
+	design refinements and unique challenge features can be added next.
 2. Connect a database and enforce authentication and entry ownership on the server.
 3. Add automated tests for login, daily step entry, weekly ranking, and ownership.
