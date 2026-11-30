@@ -23,6 +23,12 @@ Next.js App Router project with TypeScript, Tailwind CSS, and ESLint.
 	its own session. Other tabs update when saved entries change.
 - Responsive bento dashboard with weekly daily-step bars, a daily-goal line,
 	weekly totals, a seven-day average, goal days, and team rankings.
+- A top-level Bento / Dashboard switch, saved per demo account. Bento is the
+	default compact, asymmetric overview; Dashboard retains the full panels.
+	Each bento tile opens its chart, calendar, goal settings, leaderboard, entry
+	form, or history in a native modal dialog with Escape-to-close and focus return.
+	Editing from history opens the entry form; an existing entry for today is
+	opened for editing when selecting the daily-steps tile.
 - A monthly activity calendar with month navigation and a successful-day count.
 	A successful day has logged steps at or above the current daily goal.
 - An adjustable daily goal, initially 8,000 steps, saved per demo account in

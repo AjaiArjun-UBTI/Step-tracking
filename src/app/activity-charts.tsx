@@ -28,18 +28,18 @@ export function WeeklyChart({ entries, userId, goal, start }: ActivityProps & { 
     <div className="weekly-chart" role="img" aria-label={`Your steps for the selected week. Daily goal: ${goal.toLocaleString()} steps. ${data.map((day) => `${day.label} ${day.date}: ${day.steps} steps${day.logged ? "" : ", not logged"}`).join(". ")}`}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <BarChart data={data} margin={{ top: 16, right: 8, left: -20, bottom: 0 }} accessibilityLayer>
-          <CartesianGrid vertical={false} stroke="#e9ece5" strokeDasharray="3 4" />
-          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#6e786f", fontSize: 12 }} dy={8} />
-          <YAxis axisLine={false} tickLine={false} tick={{ fill: "#6e786f", fontSize: 11 }} tickFormatter={(value: number) => value >= 1000 ? `${value / 1000}k` : String(value)} domain={[0, (maximum: number) => Math.max(maximum, goal) * 1.15]} />
-          <Tooltip cursor={{ fill: "#f2f4ee", radius: 5 }} contentStyle={{ borderRadius: 8, border: "1px solid #dfe4da", fontSize: 13 }} formatter={(value) => [`${Number(value).toLocaleString()} steps`, "Activity"]} labelFormatter={(_, payload) => payload[0]?.payload.date ?? ""} />
-          <ReferenceLine y={goal} stroke="#929b86" strokeDasharray="5 5" />
+          <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" />
+          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} dy={8} />
+          <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(value: number) => value >= 1000 ? `${value / 1000}k` : String(value)} domain={[0, (maximum: number) => Math.max(maximum, goal) * 1.15]} />
+          <Tooltip cursor={{ fill: "var(--chart-hover)", radius: 5 }} contentStyle={{ borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 13 }} formatter={(value) => [`${Number(value).toLocaleString()} steps`, "Activity"]} labelFormatter={(_, payload) => payload[0]?.payload.date ?? ""} />
+          <ReferenceLine y={goal} stroke="var(--chart-goal)" strokeDasharray="5 5" />
           <Bar dataKey="steps" maxBarSize={38} radius={[5, 5, 0, 0]} isAnimationActive={false}>
-            {data.map((day) => <Cell key={day.date} fill={day.steps >= goal ? "#346b4b" : "#eca38f"} />)}
+            {data.map((day) => <Cell key={day.date} fill={day.steps >= goal ? "var(--accent)" : "var(--rose)"} />)}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>
-    <div className="chart-legend"><span><i className="legend-dot green" />Goal reached</span><span><i className="legend-dot coral" />Below goal</span><span><i className="legend-line" />Daily goal</span></div>
+    <div className="chart-legend"><span><i className="legend-dot green" />Goal reached</span><span><i className="legend-dot rose" />Below goal</span><span><i className="legend-line" />Daily goal</span></div>
     {!days.some((day) => day.logged) && <p className="chart-empty">No entries this week yet.</p>}
   </section>;
 }

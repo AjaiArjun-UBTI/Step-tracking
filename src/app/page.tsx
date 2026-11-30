@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowDownToLine, ArrowUpRight, Check, ChevronLeft, ChevronRight, Footprints, LogOut, Pencil, Plus, Target, Trophy, TrendingUp } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, Check, ChevronLeft, ChevronRight, Footprints, LayoutDashboard, LayoutGrid, LogOut, Pencil, Plus, Target, Trophy, TrendingUp } from "lucide-react";
 import { MonthlyCalendar, WeeklyChart } from "./activity-charts";
+import { BentoOverview, DashboardPanels, type BentoPanel, type DashboardView } from "./bento-overview";
 import {
   dailyActivity, dateKey, leaderboard, members, readEntries, saveEntry, shiftDate, weekStart,
   type Member, type StepEntry,
@@ -79,6 +80,13 @@ function Dashboard({ member, entries, onSignOut }: {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [month, setMonth] = useState(today.slice(0, 7));
+  const [selectedPanel, setSelectedPanel] = useState<BentoPanel | null>(null);
+  const viewKey = `step-tracking.view.${member.id}.v1`;
+  const rawView = useSyncExternalStore(subscribe, () => {
+    try { return localStorage.getItem(viewKey) ?? "bento"; }
+    catch { return "bento"; }
+  }, () => "bento");
+  const view: DashboardView = rawView === "dashboard" ? "dashboard" : "bento";
   const goalKey = `step-tracking.goal.${member.id}.v1`;
   const rawGoal = useSyncExternalStore(subscribe, () => {
     try { return localStorage.getItem(goalKey) ?? "8000"; }
@@ -114,6 +122,31 @@ function Dashboard({ member, entries, onSignOut }: {
     setFormVersion((current) => current + 1);
   }
 
+  function openPanel(panel: BentoPanel) {
+    setError("");
+    setNotice("");
+    if (panel === "entry") {
+      setEditingId(ownEntries.find((entry) => entry.date === today)?.id);
+      setFormVersion((current) => current + 1);
+    }
+    setSelectedPanel(panel);
+  }
+
+  function closePanel() {
+    setSelectedPanel(null);
+    resetForm();
+    setError("");
+    setNotice("");
+  }
+
+  function changeView(next: DashboardView) {
+    try {
+      localStorage.setItem(viewKey, next);
+      window.dispatchEvent(new Event(changeEvent));
+      closePanel();
+    } catch { setError("Unable to save your view. Check browser storage permissions."); }
+  }
+
   function save(input: { id?: string; date: string; steps: number }) {
     setNotice("");
     setError("");
@@ -123,6 +156,7 @@ function Dashboard({ member, entries, onSignOut }: {
       localStorage.setItem(entriesKey, JSON.stringify(next));
       window.dispatchEvent(new Event(changeEvent));
       setWeek(weekStart(input.date));
+      setMonth(input.date.slice(0, 7));
       resetForm();
       setNotice(input.id ? "Entry updated." : "Steps added.");
     } catch (failure) {
@@ -130,23 +164,30 @@ function Dashboard({ member, entries, onSignOut }: {
     }
   }
 
+  const weekControls = <div className="week-controls"><button className="icon-button" title="Previous week" aria-label="Previous week" onClick={() => setWeek(shiftDate(start, -7))}><ChevronLeft size={18} /></button><label className="week-picker"><span className="sr-only">Week containing</span><input aria-label="Week containing" type="date" value={week} required onChange={(event) => { if (event.target.value) setWeek(event.target.value); }} /></label><button className="icon-button" title="Next week" aria-label="Next week" onClick={() => setWeek(shiftDate(start, 7))}><ChevronRight size={18} /></button><button className="text-button" onClick={() => setWeek(weekStart(today))}>This week</button></div>;
+
   return (
     <main className="shell">
       <header className="topbar">
         <div className="brand"><span className="brand-mark"><Footprints size={24} strokeWidth={2.2} /></span><div><h1>Step Tracking<span className="brand-period">.</span></h1><p>THE TEAM STEP CHALLENGE</p></div></div>
+        <div className="view-toggle" role="group" aria-label="Dashboard view"><button type="button" aria-pressed={view === "bento"} onClick={() => changeView("bento")}><LayoutGrid size={15} />Bento</button><button type="button" aria-pressed={view === "dashboard"} onClick={() => changeView("dashboard")}><LayoutDashboard size={15} />Dashboard</button></div>
         <div className="account"><span className="badge">Local demo</span><span className="avatar">{member.name.split(" ").map((part) => part[0]).join("")}</span><span className="account-name">{member.name}</span><button className="icon-button" title="Sign out" aria-label="Sign out" onClick={onSignOut}><LogOut size={18} /></button></div>
       </header>
       <section className="week-heading" aria-labelledby="week-title">
         <div><p className="eyebrow">YOUR DAILY DOSE OF MOMENTUM</p><h2 id="week-title">Hey, {member.name.split(" ")[0]}. Keep moving.</h2><p className="week-range">{formatDate(start)} <span>to</span> {formatDate(end)}</p></div>
-        <div className="week-controls"><button className="icon-button" title="Previous week" aria-label="Previous week" onClick={() => setWeek(shiftDate(start, -7))}><ChevronLeft size={18} /></button><label className="week-picker"><span className="sr-only">Week containing</span><input aria-label="Week containing" type="date" value={week} required onChange={(event) => { if (event.target.value) setWeek(event.target.value); }} /></label><button className="icon-button" title="Next week" aria-label="Next week" onClick={() => setWeek(shiftDate(start, 7))}><ChevronRight size={18} /></button><button className="text-button" onClick={() => setWeek(weekStart(today))}>This week</button></div>
+        {weekControls}
       </section>
-      <div className="stats-grid">
+      {view === "bento" && !selectedPanel && error && <p role="alert" className="error view-error">{error}</p>}
+      {view === "dashboard" && <div className="stats-grid">
         <dl className="stat-card total-stat"><dt><span>Total steps</span><Footprints size={19} /></dt><dd>{myWeek.total.toLocaleString()}</dd><div className="stat-detail"><span>{myWeek.days} of 7 days logged</span><ArrowUpRight size={17} /></div></dl>
         <dl className="stat-card"><dt><span>7-day average</span><TrendingUp size={19} /></dt><dd>{Math.round(myWeek.total / 7).toLocaleString()}<span>steps</span></dd><div className="stat-detail"><span>Selected week</span><span className="mini-bars" aria-hidden="true">{weekDays.map((day) => <i key={day.date} style={{ height: `${day.steps / peakSteps * 20}px` }} />)}</span></div></dl>
         <dl className="stat-card rank-stat"><dt><span>Your ranking</span><Trophy size={19} /></dt><dd>{myWeek.total ? `#${myWeek.rank}` : "-"}<span>of {members.length}</span></dd><div className="stat-detail"><span>{teamTotal.toLocaleString()} team steps</span><span className="stat-tag">Together</span></div></dl>
         <dl className="stat-card"><dt><span>Goal days</span><Target size={19} /></dt><dd>{successfulDays}<span>/ 7 days</span></dd><div className="goal-track" aria-label={`${successfulDays} of 7 days reached your goal`}><span style={{ width: `${successfulDays / 7 * 100}%` }} /></div><div className="stat-detail"><span>{goal.toLocaleString()} steps per day</span></div></dl>
-      </div>
-      <div className="bento-grid">
+      </div>}
+      <DashboardPanels view={view} selected={selectedPanel} onClose={closePanel} weekControls={weekControls}
+        overview={<BentoOverview entries={entries} member={member} start={start} month={month} goal={goal} weeklyTotal={myWeek.total} rank={myWeek.total ? myWeek.rank : null} teamTotal={teamTotal} ownEntryCount={ownEntries.length} successfulDays={successfulDays} onOpen={openPanel} />}
+        goalPanel={<section className="goal-detail" aria-labelledby="goal-detail-title"><span className="panel-icon"><Target size={24} /></span><h2 id="goal-detail-title">Your daily target</h2><p className="muted">{successfulDays} of 7 days reached your goal this week.</p><form className="expanded-goal-form" onSubmit={updateGoal}><label htmlFor="expanded-daily-goal">Daily step goal</label><input key={goal} id="expanded-daily-goal" name="goal" type="number" min="1" max="100000" step="1" defaultValue={goal} required /><button className="primary" type="submit"><Check size={17} />Save daily goal</button></form>{notice && <p role="status" className="notice"><Check size={15} />{notice}</p>}{error && <p role="alert" className="error">{error}</p>}</section>}
+      >
         <WeeklyChart entries={entries} userId={member.id} goal={goal} start={start} />
         <MonthlyCalendar entries={entries} userId={member.id} goal={goal} month={month} onMonthChange={setMonth} />
         <section className="bento-card leaderboard" aria-labelledby="leaderboard-title">
@@ -169,18 +210,21 @@ function Dashboard({ member, entries, onSignOut }: {
         </section>
       <section className="bento-card history" aria-labelledby="history-title">
         <div className="panel-heading history-heading"><div><p className="eyebrow">THE SMALL WINS</p><h2 id="history-title">My entries <span className="count-badge">{ownEntries.length}</span></h2></div><form className="goal-control" onSubmit={updateGoal}><label htmlFor="daily-goal"><Target size={15} />Daily goal</label><div className="goal-input"><input key={goal} id="daily-goal" name="goal" aria-label="Daily step goal" type="number" min="1" max="100000" step="1" defaultValue={goal} required /><button className="icon-button" type="submit" title="Save daily goal" aria-label="Save daily goal"><Check size={16} /></button></div></form></div>
+        {view === "bento" && notice && <p role="status" className="notice"><Check size={15} />{notice}</p>}
+        {view === "bento" && error && <p role="alert" className="error">{error}</p>}
         {ownEntries.length ? <div className="table-scroll"><table>
           <thead><tr><th scope="col">Date</th><th scope="col">Daily goal</th><th scope="col" className="number">Steps</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{ownEntries.map((entry) => <tr key={entry.id}>
             <th scope="row">{formatDate(entry.date)}</th><td><span className={`entry-status ${entry.steps >= goal ? "complete" : "in-progress"}`}>{entry.steps >= goal ? <Check size={13} /> : <ArrowUpRight size={13} />}{entry.steps >= goal ? "Reached" : "Below goal"}</span></td><td className="number step-number">{entry.steps.toLocaleString()}</td>
             <td className="number"><button className="icon-button" title={`Edit steps for ${formatDate(entry.date)}`} aria-label={`Edit steps for ${formatDate(entry.date)}`} onClick={() => {
               setEditingId(entry.id); setError(""); setNotice("");
-              document.querySelector(".entry-panel")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+              if (view === "bento") setSelectedPanel("entry");
+              else document.querySelector(".entry-panel")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
             }}><Pencil size={16} /></button></td>
           </tr>)}</tbody>
         </table></div> : <div className="history-empty"><ArrowDownToLine size={25} /><p>No steps logged yet.</p></div>}
       </section>
-      </div>
+      </DashboardPanels>
       <footer className="page-footer"><span><Footprints size={14} />A little progress, every day.</span><span>Step Tracking / Team Challenge</span></footer>
     </main>
   );
