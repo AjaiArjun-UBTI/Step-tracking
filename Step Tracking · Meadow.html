@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Step Tracking · Meadow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#f1f6ec;--card:#fbfdf8;--ink:#1d2b20;--muted:#5a6a5e;--line:#dde7d6;
+  --g1:#2d6a3e;--g2:#5a9a55;--g3:#a6cf8e;--g4:#d6eac5;--g5:#eaf4de;--dot:#b9cfb0;--dot2:#4f9a5a;
+  --pink:#e0699a;--lav:#9b86d6;--sun:#f2c14e;--sand:#f3e2b3;--sandink:#6b5314;
+  --serif:"Fraunces",Georgia,serif;--sans:"DM Sans",system-ui,sans-serif;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101a13;--card:#17251b;--ink:#e6f0e2;--muted:#9bb0a0;--line:#26382b;
+  --g1:#7fcf8a;--g2:#4f9a5a;--g3:#2f6a3d;--g4:#224a2e;--g5:#1b3523;--dot:#2a4231;--dot2:#7fcf8a;
+  --sand:#4a3d1a;--sandink:#f3dc9a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101a13;--card:#17251b;--ink:#e6f0e2;--muted:#9bb0a0;--line:#26382b;--g1:#7fcf8a;--g2:#4f9a5a;--g3:#2f6a3d;--g4:#224a2e;--g5:#1b3523;--dot:#2a4231;--dot2:#7fcf8a;--sand:#4a3d1a;--sandink:#f3dc9a;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);font-variant-numeric:tabular-nums;min-height:100vh;overflow-x:hidden}
+body::before,body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-size:22px 22px}
+body::before{background-image:radial-gradient(var(--dot) 1.2px,transparent 1.4px);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 15%,transparent 72%);mask-image:radial-gradient(ellipse at 50% 40%,#000 15%,transparent 72%)}
+body::after{background-image:radial-gradient(var(--dot2) 1.6px,transparent 1.8px);
+  -webkit-mask-image:radial-gradient(circle 150px at var(--mx,50%) var(--my,30%),#000,transparent);mask-image:radial-gradient(circle 150px at var(--mx,50%) var(--my,30%),#000,transparent);opacity:.55}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:20px 20px 56px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;font:700 22px var(--serif)}
+.logo{width:44px;height:44px;border-radius:14px 14px 14px 4px;background:var(--g3);display:grid;place-items:center}
+.me{display:flex;align-items:center;gap:10px;font-weight:500}
+.av{width:34px;height:34px;border-radius:50%;background:var(--g4);color:var(--g1);display:grid;place-items:center;font-size:12px;font-weight:700}
+.badge{font-size:12px;padding:2px 10px;border-radius:99px;background:var(--g5);color:var(--g1);border:1px solid var(--line)}
+h1{font:700 clamp(28px,4vw,40px)/1.1 var(--serif);margin:28px 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 16px}
+/* trail */
+.trail{position:relative;border-radius:24px;overflow:hidden;background:linear-gradient(var(--g5),var(--g4));border:1px solid var(--line)}
+.trail svg{display:block;width:100%;height:auto}
+.trail .cap{position:absolute;left:16px;top:12px;font-weight:500;background:var(--card);padding:6px 12px;border-radius:99px;border:1px solid var(--line);font-size:13px}
+.hill{transition:transform 1s cubic-bezier(.2,.8,.2,1),opacity .8s;transform-box:fill-box;transform-origin:bottom}
+.hill.locked{opacity:.35;transform:scaleY(.55)}
+.fl{transition:transform .6s .8s;transform-box:fill-box;transform-origin:center}
+.locked .fl{transform:scale(0)}
+/* grid */
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 20px}
+.sum .tile{display:flex;flex-direction:column;gap:2px}
+.sum .tile:nth-child(1){background:var(--g4)}
+.sum small,.lbl{color:var(--muted);font-size:13px}
+.big{font:700 34px/1.1 var(--serif)}
+.big sub{font:500 13px var(--sans);color:var(--muted);margin-left:4px}
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.today{grid-column:span 5;background:var(--g5);border-color:var(--g3)}
+.cal{grid-column:span 7;grid-row:span 2}
+.week{grid-column:span 5}
+.board{grid-column:span 6}.ent{grid-column:span 6}
+h2{font:600 19px var(--serif);margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row{display:flex;gap:16px;align-items:center}
+.ringwrap{position:relative;flex:none}
+.ringwrap .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:700 22px var(--serif);line-height:1.1}
+.ringwrap .c small{display:block;font:400 12px var(--sans)}
+circle.tr{stroke:var(--line)}circle.pr{stroke:var(--g1);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+input[type=number]{width:100%;font:700 22px var(--serif);padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--g2);outline-offset:2px}
+.chips{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.chip{border:1px solid var(--g3);background:var(--card);color:var(--g1);border-radius:99px;padding:8px 14px;min-height:44px;font:500 14px var(--sans);cursor:pointer;transition:background .2s,transform .15s}
+.chip:hover{background:var(--g4)}.chip:active{transform:scale(.95)}
+.btn{width:100%;min-height:48px;border:0;border-radius:14px;background:var(--g1);color:#fff;font:700 16px var(--sans);cursor:pointer;transition:transform .15s,filter .2s}
+:root[data-theme="dark"] .btn{color:#0e1d12}
+.btn:hover{filter:brightness(1.1)}.btn:active{transform:scale(.98)}
+.btn.sm{width:auto;padding:0 18px;min-height:44px}
+.nav{display:flex;align-items:center;gap:8px;font:500 15px var(--sans)}
+.nav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:18px}
+.dow,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dow{color:var(--muted);font-size:12px;text-align:center;margin-bottom:6px}
+.d{aspect-ratio:1/.8;min-height:44px;border:2px solid transparent;border-radius:12px;font:500 14px var(--sans);color:var(--ink);cursor:pointer;position:relative;transition:transform .15s,border-color .2s}
+.d:hover:not(:disabled){transform:translateY(-2px)}
+.d:disabled{background:transparent;color:var(--muted);opacity:.4;cursor:default;border:1px dashed var(--line)}
+.l0{background:var(--sand);color:var(--sandink)}.l1{background:var(--g4)}.l2{background:var(--g3)}.l3{background:var(--g2);color:#fff}.l4{background:var(--g1);color:#fff}
+:root[data-theme="dark"] .l4,:root[data-theme="dark"] .l3{color:#0e1d12}
+.d.none{background:var(--g5);color:var(--muted)}
+.d.sel{border-color:var(--ink)}
+.d.today{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--pink)}
+.d.today::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--pink);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(224,105,154,.6)}100%{box-shadow:0 0 0 9px rgba(224,105,154,0)}}
+.legend{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-top:12px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.detail{margin-top:16px;padding:16px;border-radius:18px;background:var(--g5);border:1px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap;animation:pop .3s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.detail .info{flex:1;min-width:180px}
+.detail form{display:flex;gap:8px;margin-top:10px}
+.detail input{font-size:16px;padding:8px 12px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:150px;border-bottom:1px solid var(--line);position:relative}
+.bars .goal{position:absolute;left:0;right:0;border-top:2px dashed var(--g3)}
+.bar{flex:1;border-radius:10px 10px 0 0;background:var(--g1);transform-origin:bottom;animation:grow .8s cubic-bezier(.2,.8,.2,1) both;min-height:4px}
+.bar.low{background:var(--g3)}.bar.future{background:var(--g5);border:1px dashed var(--line)}
+@keyframes grow{from{transform:scaleY(0)}}
+.bl{display:flex;gap:10px;font-size:12px;color:var(--muted);margin-top:6px}.bl span{flex:1;text-align:center}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}.list .n{margin-left:auto;font-weight:700}
+.list li.you{background:var(--g5);border-radius:12px;padding:10px;margin:0 -10px}
+.pill{font-size:12px;padding:2px 10px;border-radius:99px;background:var(--g4);color:var(--g1)}
+.pill.low{background:var(--sand);color:var(--sandink)}
+.petal{position:fixed;z-index:9;pointer-events:none;width:12px;height:12px;border-radius:50% 0 50% 0;animation:fly 1.4s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(540deg);opacity:0}}
+@media (max-width:900px){.sum{grid-template-columns:1fr 1fr}.today,.cal,.week,.board,.ent{grid-column:1/-1;grid-row:auto}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+:root[data-biome="meadow"]{--bg:#f1f6ec;--g1:#2d6a3e;--g1d:#7fcf8a;--g2:#5a9a55;--g3:#a6cf8e;--g4:#d6eac5;--g5:#eaf4de;--dot:#b9cfb0;--dot2:#4f9a5a;--hA:#a6cf8e;--hB:#7fb871;--hC:#5a9a55}
+:root[data-biome="forest"]{--bg:#ecf2ee;--g1:#1f5a49;--g1d:#6fd0ae;--g2:#3f8a6f;--g3:#8cc4ad;--g4:#c9e4d8;--g5:#e2f0ea;--dot:#aac7bb;--dot2:#2f7d62;--hA:#7fb8a0;--hB:#3f8a6f;--hC:#1f5a49}
+:root[data-biome="desert"]{--bg:#f8f0e4;--g1:#9a4f1e;--g1d:#f0a868;--g2:#cf8a4b;--g3:#efc48f;--g4:#f7e0bd;--g5:#fbeedb;--dot:#e2cba8;--dot2:#c97a3a;--hA:#f0c98f;--hB:#d99a5b;--hC:#b86f3a}
+:root[data-biome="alpine"]{--bg:#eef1f6;--g1:#3b5b8c;--g1d:#8fb2ee;--g2:#6f8fbf;--g3:#b4c8e4;--g4:#d9e4f3;--g5:#e9eff8;--dot:#bccbe0;--dot2:#5a7fb8;--hA:#c7d6ea;--hB:#8fa9cf;--hC:#5b7aa8}
+@media (prefers-color-scheme:dark){:root[data-biome]:not([data-theme="light"]){--bg:#101a13;--g1:var(--g1d);--g3:color-mix(in srgb,var(--g2) 45%,var(--card));--g4:color-mix(in srgb,var(--g2) 28%,var(--card));--g5:color-mix(in srgb,var(--g2) 14%,var(--card));--dot:color-mix(in srgb,var(--g2) 30%,var(--bg))}}
+:root[data-theme="dark"][data-biome]{--bg:#101a13;--g1:var(--g1d);--g3:color-mix(in srgb,var(--g2) 45%,var(--card));--g4:color-mix(in srgb,var(--g2) 28%,var(--card));--g5:color-mix(in srgb,var(--g2) 14%,var(--card));--dot:color-mix(in srgb,var(--g2) 30%,var(--bg))}
+body{background:linear-gradient(180deg,color-mix(in srgb,var(--g4) 55%,var(--bg)),var(--bg) 55%) fixed;transition:background .6s}
+.wrap{width:100%;padding-bottom:36vh}
+.tile{background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(6px)}
+.today{background:var(--g5)}
+#scenery{position:fixed;left:0;right:0;bottom:0;height:38vh;min-height:200px;z-index:0;pointer-events:none}
+#scenery svg{width:100%;height:100%;display:block}
+.ly{opacity:0;transition:opacity 1.2s,transform .2s}.ly.on{opacity:.6}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.seg{display:flex;background:var(--g5);border:1px solid var(--line);border-radius:14px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--ink);min-height:40px;padding:0 12px;border-radius:11px;font:500 14px var(--sans);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:700}
+.hello{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:24px 0 16px}
+.hello h1{margin:0}
+.datepill{font:500 13px var(--sans);padding:6px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.detail strong{font-size:16px!important}
+.cal h2{flex-wrap:wrap}
+.sum{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dow,.days{grid-template-columns:repeat(7,minmax(0,1fr))}
+.bento>*,.sum>*,.dgrid>*{min-width:0}
+.d{min-width:0;padding:0}
+.tscroll{overflow-x:auto;scrollbar-width:none}.tscroll::-webkit-scrollbar{display:none}
+.tscroll svg{min-width:760px;width:100%}
+.trail .cap{max-width:calc(100% - 32px)}
+.stamps{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0}
+.stamp{display:flex;flex-direction:column;padding:8px 14px;border:2px dashed var(--g3);border-radius:14px;font-size:14px;color:var(--muted);opacity:.8}
+.stamp small{font-size:12px}
+.stamp.got{border:2px solid var(--g1);color:var(--g1);background:var(--g4);opacity:1;transform:rotate(-3deg)}
+.dgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.kp{grid-column:span 3}.trend,.tbl{grid-column:1/-1}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+select{min-height:40px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 10px;font:500 14px var(--sans)}
+.tw{max-height:360px;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:13px;padding:8px}
+td{padding:8px;border-top:1px solid var(--line)}
+.r{text-align:right}
+.eb{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;font:500 13px var(--sans)}
+#trend{width:100%;height:auto;display:block}
+@media (max-width:900px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.today,.cal,.week,.board,.ent{grid-column:1/-1;grid-row:auto}.kp{grid-column:span 6}.ctl{margin-left:0;width:100%}}
+@media (max-width:520px){.wrap{padding:14px 12px 32vh}.big{font-size:27px}.d{font-size:13px;min-height:40px;border-radius:9px}.dow,.days{gap:4px}.tile{padding:16px 14px;border-radius:18px}.seg button{padding:0 9px;font-size:13px}.detail form{flex-wrap:wrap}.row{flex-wrap:wrap}.sum .tile:nth-child(n){padding:14px}td,th{padding:8px 4px}}
+.seg button:disabled{opacity:.55;cursor:not-allowed}
+#trail .px{transition:transform .25s ease-out}
+</style>
+</head>
+<body>
+<div id="scenery" aria-hidden="true"></div>
+<div class="wrap">
+  <header>
+    <div class="brand"><div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2d6a3e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg></div>Step Tracking</div>
+    <div class="ctl"><div class="seg" id="views" role="group" aria-label="View"><button data-v="bento" aria-pressed="true">Bento</button><button data-v="dash" aria-pressed="false">Dashboard</button></div><div class="seg" id="biomes" role="group" aria-label="Biome"><button data-b="meadow" aria-pressed="true">Meadow</button><button data-b="forest" aria-pressed="false">Forest</button><button data-b="desert" aria-pressed="false">Desert</button><button data-b="alpine" aria-pressed="false">Alpine</button></div><div class="me"><span class="badge">Local demo</span><span class="av">AM</span>Alex Morgan</div></div>
+  </header>
+  <div class="hello"><h1>Hey, Alex. Keep moving.</h1><span class="datepill" id="date"></span></div>
+
+  <section class="trail" aria-label="Your trail">
+    <div class="tscroll"><svg id="trail" viewBox="0 0 1000 230" role="img" aria-label="Trail with a hill unlocked at every 100,000 steps"></svg></div>
+    <div class="cap" id="cap"></div>
+  </section>
+
+  <div id="stamps" hidden></div>
+  <section class="sum" id="sum" aria-label="Summary" style="margin-top:14px"></section>
+
+  <main class="bento">
+    <section class="tile today" aria-labelledby="th">
+      <h2 id="th">Today</h2>
+      <div class="row">
+        <div class="ringwrap" id="tring"></div>
+        <div><div class="big" id="tnum">0</div><div class="lbl" id="tleft"></div></div>
+      </div>
+      <div style="margin-top:14px"><label class="lbl" for="amt">Steps to add</label>
+      <input id="amt" type="number" min="0" inputmode="numeric" placeholder="0">
+      <div class="chips"><button class="chip" data-v="1000">+1,000</button><button class="chip" data-v="2500">+2,500</button><button class="chip" data-v="5000">+5,000</button></div>
+      <button class="btn" id="add">Add steps</button></div>
+    </section>
+
+    <section class="tile cal" aria-labelledby="ch">
+      <h2 id="ch"><span>Calendar</span>
+        <span class="nav"><button id="pm" aria-label="Previous month">‹</button><span id="mname" style="min-width:130px;text-align:center"></span><button id="nm" aria-label="Next month">›</button></span></h2>
+      <div class="dow" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+      <div class="days" id="days" role="group" aria-label="Days"></div>
+      <div class="legend"><span>Less</span><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span><i class="l0" style="margin-left:12px"></i><span>Below goal</span></div>
+      <div id="detail" aria-live="polite"></div>
+    </section>
+
+    <section class="tile week" aria-labelledby="wh">
+      <h2 id="wh">This week</h2>
+      <div class="bars" id="bars"></div><div class="bl" id="bl"></div>
+    </section>
+
+    <section class="tile board"><h2>Last 7 days</h2><ul class="list" id="board"></ul></section>
+    <section class="tile ent"><h2>My entries</h2><ul class="list" id="ents"></ul></section>
+  </main>
+  <section id="dash" class="dgrid" hidden aria-label="Dashboard">
+    <div class="dgrid" id="kp" style="grid-column:1/-1"></div>
+    <section class="tile trend"><h2>Last 30 days <span class="lbl" style="font:400 13px var(--sans)">Line: 7-day average</span></h2><svg id="trend" viewBox="0 0 600 160" role="img" aria-label="Steps per day for the last 30 days"></svg></section>
+    <section class="tile tbl"><h2>All entries <span class="filters"><select id="rng" aria-label="Range"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="all">90 days</option></select><select id="st" aria-label="Status"><option value="all">All</option><option value="reached">Reached</option><option value="almost">Almost there</option></select></span></h2><div class="tw"><table><thead><tr><th>Date</th><th>Status</th><th class="r">Steps</th><th class="r">Of goal</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></section>
+  </section>
+</div>
+
+<script>
+(function(){
+var GOAL=8000,STEP=100000,HILLS=6,$=function(s){return document.querySelector(s)};
+var fmt=function(n){return Math.round(n).toLocaleString('en-US')};
+var key=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+var today=new Date();today.setHours(0,0,0,0);var TK=key(today);
+var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var long=function(d){return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})};
+var data={};
+for(var i=1;i<=40;i++){if((i*13)%11===0)continue;var d=new Date(today);d.setDate(d.getDate()-i);data[key(d)]=4800+((i*7919)%9200)}
+var view=new Date(today.getFullYear(),today.getMonth(),1),sel=TK;
+var reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+var total=function(){var t=0;for(var k in data)t+=data[k];return t};
+var lastN=function(n){var out=[];for(var i=0;i<n;i++){var d=new Date(today);d.setDate(d.getDate()-i);out.push([d,data[key(d)]])}return out};
+var level=function(s){var r=s/GOAL;return r<1?0:r<1.2?1:r<1.5?2:r<1.8?3:4};
+function ring(size,pct,sw){var r=(size-sw)/2,c=2*Math.PI*r;return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" style="transform:rotate(-90deg)"><circle class="tr" cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke-width="'+sw+'"/><circle class="pr" cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke-width="'+sw+'" stroke-dasharray="'+c+'" stroke-dashoffset="'+c*(1-Math.min(pct,1))+'"/></svg>'}
+function countUp(el,to,pre){if(reduce){el.textContent=fmt(to);return}var t0=performance.now();(function f(t){var p=Math.min((t-t0)/900,1);el.textContent=fmt(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)}
+
+/* trail */
+var NS='http://www.w3.org/2000/svg',svg=$('#trail'),hikerG,pathEl,mates=[];
+var PATH='M20 190 C140 130 230 215 360 170 S590 120 700 170 S880 200 980 140';
+var hx=[130,300,470,640,800,930],hh=[70,105,85,120,95,130],fills=['var(--hA)','var(--hB)','var(--hC)','var(--hA)','var(--hB)','var(--hC)'];
+function buildTrail(){
+  var h='<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaf4de"/><stop offset="1" stop-color="#d6eac5"/></linearGradient></defs><rect width="1000" height="230" style="fill:var(--g4)"/><g class="px" data-r="0.02"><circle cx="900" cy="48" r="22" fill="#f2c14e" opacity=".8"/></g>';
+  hx.forEach(function(x,i){var y=230-hh[i];
+    h+='<g class="px" data-r="'+(i%2?.12:.05)+'"><g class="hill locked" id="h'+i+'"><path d="M'+(x-120)+' 230 C'+(x-60)+' '+y+' '+(x+60)+' '+y+' '+(x+120)+' 230Z" style="fill:'+fills[i]+'"/>'+
+    '<circle class="fl" cx="'+(x-30)+'" cy="'+(y+22)+'" r="4.5" fill="#e0699a"/><circle class="fl" cx="'+(x+22)+'" cy="'+(y+16)+'" r="4" fill="#f2c14e"/>'+(i%2?'<circle class="fl" cx="'+(x+50)+'" cy="'+(y+40)+'" r="4" fill="#9b86d6"/>':'')+'</g></g>'});
+  h+='<path id="tp" d="'+PATH+'" fill="none" stroke="#fbfdf8" stroke-width="9" stroke-linecap="round" stroke-dasharray="1 14" opacity=".9"/>';
+  h+='<g id="flags"></g><g id="mates"></g><g id="hiker"><circle r="13" fill="#2d6a3e" stroke="#fbfdf8" stroke-width="3"/><circle cy="-3" r="4" fill="#fbfdf8"/><path d="M-6 6 Q0 0 6 6" stroke="#fbfdf8" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>';
+  svg.innerHTML=h;pathEl=$('#tp');hikerG=$('#hiker');
+  var L=pathEl.getTotalLength(),f='';
+  for(var i=1;i<=HILLS;i++){var p=pathEl.getPointAtLength(L*i/HILLS);f+='<g transform="translate('+p.x+','+(p.y-6)+')"><path d="M0 0V-26" stroke="#1d2b20" stroke-width="2"/><path d="M0-26h14l-4 5 4 5H0z" fill="#e0699a"/></g>'}
+  $('#flags').innerHTML=f;
+  var cols=['#9b86d6','#e0699a','#f2c14e'];mates=[.82,.66,.58].map(function(m,i){var g=document.createElementNS(NS,'circle');g.setAttribute('r',7);g.setAttribute('fill',cols[i]);g.setAttribute('stroke','#fbfdf8');g.setAttribute('stroke-width',2);$('#mates').appendChild(g);return [g,m]});
+}
+var shown=0;
+function placeTrail(animate){
+  var t=total(),L=pathEl.getTotalLength(),frac=Math.min(t/(STEP*HILLS),1),n=Math.min(Math.floor(t/STEP),HILLS);
+  for(var i=0;i<HILLS;i++)$('#h'+i).classList.toggle('locked',i>=n);
+  mates.forEach(function(m){var q=pathEl.getPointAtLength(L*Math.min(frac*m[1]*1.15,1));m[0].setAttribute('cx',q.x);m[0].setAttribute('cy',q.y)});
+  var from=shown,to=frac,t0=performance.now(),dur=animate&&!reduce?1600:0;
+  (function f(now){var p=dur?Math.min((now-t0)/dur,1):1,e=1-Math.pow(1-p,3),v=from+(to-from)*e,q=pathEl.getPointAtLength(L*v);hikerG.setAttribute('transform','translate('+q.x+','+q.y+')');if(p<1)requestAnimationFrame(f)})(t0);
+  shown=to;
+  var next=(n+1)*STEP-t;
+  $('#cap').textContent=n>=HILLS?'Meadow complete. A new biome awaits.':n+' of '+HILLS+' hills unlocked · '+fmt(next)+' steps to the next';
+}
+
+/* summary */
+var firstRun=true;
+function renderSum(){
+  var w=lastN(7),logged=w.filter(function(x){return x[1]!=null}),sum=logged.reduce(function(a,x){return a+x[1]},0),
+      avg=logged.length?sum/logged.length:0,goalDays=logged.filter(function(x){return x[1]>=GOAL}).length;
+  var rank=1+[.97,.88,.8].filter(function(f){return sum*1.0<sumFor(f)}).length;
+  $('#sum').innerHTML=
+   '<div class="tile"><small>Steps, last 7 days</small><span class="big" data-n="'+sum+'">0</span><small>'+logged.length+' of 7 days logged</small></div>'+
+   '<div class="tile"><small>Daily average</small><span class="big" data-n="'+avg+'">0</span><small>steps per logged day</small></div>'+
+   '<div class="tile"><small>Team rank</small><span class="big">#'+rank+'<sub>of 4</sub></span><small>Better together</small></div>'+
+   '<div class="tile"><small>Goal days</small><span class="big">'+goalDays+'<sub>/ 7</sub></span><small>'+fmt(GOAL)+' steps per day</small></div>';
+  document.querySelectorAll('[data-n]').forEach(function(e){countUp(e,+e.dataset.n)});
+}
+function sumFor(f){var s=0;lastN(7).forEach(function(x){s+=x[1]||0});return s*f+(f>.9?3200:0)}
+function renderBoard(){
+  var w=lastN(7).reduce(function(a,x){return a+(x[1]||0)},0);
+  var rows=[['AM','Alex Morgan',w,1],['ST','Sam Taylor',sumFor(1.06),0],['JL','Jordan Lee',sumFor(.9),0],['PS','Priya Shah',sumFor(.8),0]].sort(function(a,b){return b[2]-a[2]});
+  $('#board').innerHTML=rows.map(function(r){return '<li class="'+(r[3]?'you':'')+'"><span class="av">'+r[0]+'</span>'+r[1]+(r[3]?' <span class="pill">You</span>':'')+'<span class="n">'+fmt(r[2])+'</span></li>'}).join('');
+}
+/* today */
+function renderToday(){
+  var s=data[TK]||0;
+  $('#tring').innerHTML=ring(120,s/GOAL,12)+'<div class="c"><div>'+Math.min(100,Math.round(s/GOAL*100))+'%<small>of goal</small></div></div>';
+  $('#tnum').textContent=fmt(s);
+  $('#tleft').textContent=s>=GOAL?'Goal reached. Everything now is a bonus.':fmt(GOAL-s)+' steps to your goal';
+}
+/* week + entries */
+function renderWeek(){
+  var dow=(today.getDay()+6)%7,mon=new Date(today);mon.setDate(mon.getDate()-dow),b='',l='';
+  var vals=[],max=GOAL*1.6;
+  for(var i=0;i<7;i++){var d=new Date(mon);d.setDate(mon.getDate()+i);var v=data[key(d)],fut=d>today;
+    b+='<div class="bar '+(fut?'future':v>=GOAL?'':'low')+'" style="height:'+(fut||v==null?4:Math.max(4,v/max*100))+'%;animation-delay:'+i*70+'ms" title="'+(v?fmt(v)+' steps':'')+'"></div>';
+    l+='<span>'+DAYS[d.getDay()].slice(0,3)+'</span>'}
+  $('#bars').innerHTML=b+'<div class="goal" style="bottom:'+GOAL/max*100+'%"></div>';$('#bl').innerHTML=l;
+}
+function renderEnts(){
+  $('#ents').innerHTML=lastN(8).filter(function(x){return x[1]!=null}).slice(0,5).map(function(x){var ok=x[1]>=GOAL;return '<li><span>'+x[0].toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</span><span class="pill '+(ok?'':'low')+'">'+(ok?'Reached':'Almost there')+'</span><span class="n">'+fmt(x[1])+'</span></li>'}).join('')||'<li class="lbl">No steps logged yet. Add today’s first steps.</li>';
+}
+/* calendar */
+function renderCal(){
+  $('#mname').textContent=view.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  var first=(view.getDay()+6)%7,n=new Date(view.getFullYear(),view.getMonth()+1,0).getDate(),h='';
+  for(var i=0;i<first;i++)h+='<span></span>';
+  for(var d=1;d<=n;d++){var dt=new Date(view.getFullYear(),view.getMonth(),d),k=key(dt),v=data[k],fut=dt>today;
+    var cls='d '+(v==null?'none':'l'+level(v))+(k===TK?' today':'')+(k===sel?' sel':'');
+    h+='<button class="'+cls+'" data-k="'+k+'" aria-pressed="'+(k===sel)+'" '+(fut?'disabled':'')+' aria-label="'+long(dt)+(v!=null?', '+fmt(v)+' steps':fut?'':', not logged')+(k===TK?', today':'')+'">'+d+'</button>'}
+  $('#days').innerHTML=h;
+  $('#nm').disabled=view.getFullYear()===today.getFullYear()&&view.getMonth()===today.getMonth();
+  renderDetail();
+}
+function renderDetail(){
+  var p=sel.split('-'),dt=new Date(+p[0],p[1]-1,+p[2]),v=data[sel],w=lastN(40).filter(function(x){return x[1]!=null}),avg=w.reduce(function(a,x){return a+x[1]},0)/w.length,diff=v!=null?Math.round((v-avg)/avg*100):0;
+  $('#detail').innerHTML='<div class="detail"><div class="ringwrap">'+ring(84,(v||0)/GOAL,9)+'<div class="c" style="font-size:16px">'+(v?Math.round(v/GOAL*100)+'%':'–')+'</div></div><div class="info"><strong style="font:600 18px var(--serif)">'+long(dt)+(sel===TK?' · Today':'')+'</strong><div class="lbl">'+
+   (v!=null?fmt(v)+' steps · '+(v>=GOAL?'goal reached':'almost there')+' · '+(diff>=0?'+':'')+diff+'% vs. your average':'Nothing logged for this day yet.')+'</div>'+
+   '<form id="ef"><input id="ei" type="number" min="0" aria-label="Steps for this day" placeholder="'+(v!=null?v:'Steps')+'"><button class="btn sm">'+(v!=null?'Save changes':'Log this day')+'</button></form></div></div>';
+  $('#ef').onsubmit=function(e){e.preventDefault();var n=parseInt($('#ei').value,10);if(isNaN(n)||n<0)return;var was=data[sel]||0;data[sel]=n;refresh();if(was<GOAL&&n>=GOAL)petals($('#ef'))};
+}
+function refresh(){renderSum();renderToday();renderWeek();renderEnts();renderBoard();renderCal();placeTrail(true)}
+function petals(el){if(reduce)return;var r=el.getBoundingClientRect(),c=['#e0699a','#f2c14e','#9b86d6','#a6cf8e'];for(var i=0;i<26;i++){var s=document.createElement('i');s.className='petal';s.style.cssText='left:'+(r.left+r.width/2)+'px;top:'+(r.top+r.height/2)+'px;background:'+c[i%4]+';--x:'+(Math.random()*300-150)+'px;--y:'+(Math.random()*-220-20)+'px';document.body.appendChild(s);setTimeout(function(e){e.remove()},1500,s)}}
+
+/* events */
+$('#days').addEventListener('click',function(e){var b=e.target.closest('.d');if(!b||b.disabled)return;sel=b.dataset.k;renderCal()});
+$('#days').addEventListener('keydown',function(e){var m={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];if(!m)return;var all=[].slice.call(document.querySelectorAll('.d')),i=all.indexOf(document.activeElement),t=all[i+m];if(t&&!t.disabled){e.preventDefault();t.focus()}});
+$('#pm').onclick=function(){view=new Date(view.getFullYear(),view.getMonth()-1,1);renderCal()};
+$('#nm').onclick=function(){view=new Date(view.getFullYear(),view.getMonth()+1,1);renderCal()};
+document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){$('#amt').value=(parseInt($('#amt').value,10)||0)+ +c.dataset.v}});
+$('#add').onclick=function(){var n=parseInt($('#amt').value,10);if(!n||n<0){$('#amt').focus();return}var was=data[TK]||0;data[TK]=was+n;$('#amt').value='';sel=TK;view=new Date(today.getFullYear(),today.getMonth(),1);refresh();if(was<GOAL&&data[TK]>=GOAL)petals($('#add'))};
+addEventListener('pointermove',function(e){document.documentElement.style.setProperty('--mx',e.clientX+'px');document.documentElement.style.setProperty('--my',e.clientY+'px')});
+
+$('#date').textContent=today.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+var SM=['M0 220 C240 150 480 250 760 190 S1200 140 1440 210 V320H0Z','M0 250 C300 200 520 280 820 230 S1250 200 1440 250 V320H0Z','M0 285 C320 255 640 305 980 275 S1300 262 1440 285 V320H0Z'];
+var BIOMES={meadow:{n:'Meadow',L:SM},forest:{n:'Forest',L:SM},desert:{n:'Desert',L:['M0 240 C300 170 500 260 900 200 S1300 220 1440 190 V320H0Z','M0 265 C250 225 600 290 950 245 S1300 250 1440 262 V320H0Z','M0 292 C400 265 800 305 1100 285 S1350 280 1440 290 V320H0Z']},alpine:{n:'Alpine',L:['M0 230 L180 110 L300 190 L470 70 L640 200 L820 120 L1000 210 L1180 90 L1330 180 L1440 140 V320H0Z','M0 260 L140 190 L330 250 L560 170 L780 255 L1020 180 L1260 250 L1440 205 V320H0Z','M0 292 C320 268 640 306 980 284 S1300 276 1440 290 V320H0Z']}};
+function decor(b){var h='',i,x;
+ if(b==='forest')for(i=0;i<26;i++){x=i*57+(i*37%30);h+='<path d="M'+x+' 262l-13 36h26z" style="fill:var(--g1)"/>'}
+ if(b==='meadow')for(i=0;i<16;i++){x=40+i*91+(i*53%40);h+='<circle cx="'+x+'" cy="'+(262+(i*17%14))+'" r="4" fill="'+['#e0699a','#f2c14e','#9b86d6'][i%3]+'"/>'}
+ if(b==='desert')[150,520,980,1320].forEach(function(x){h+='<path d="M'+x+' 300v-46M'+x+' 282h-14v-16M'+x+' 272h14v-14" stroke="var(--g2)" stroke-width="7" stroke-linecap="round" fill="none"/>'});
+ if(b==='alpine')[[180,110],[470,70],[820,120],[1180,90]].forEach(function(p){h+='<path d="M'+p[0]+' '+p[1]+'l-26 38h52z" fill="#fff" opacity=".85"/>'});
+ return h}
+var biome='meadow';
+function updScenery(){var n=Math.min(Math.floor(total()/STEP),HILLS);
+ document.querySelectorAll('.ly').forEach(function(g){g.classList.toggle('on',+g.dataset.i<=[0,1,3].filter(function(t){return n>=t}).length-1)});
+ $('#stamps').innerHTML=Object.keys(BIOMES).map(function(k){var m=k==='meadow',ok=m&&n>=HILLS;return '<span class="stamp'+(ok?' got':'')+'"><b>'+BIOMES[k].n+'</b><small>'+(m?(ok?'Stamp earned':n+' of '+HILLS+' hills'):'Locked · preview only')+'</small></span>'}).join('')}
+function setBiome(b){biome=b;document.documentElement.dataset.biome=b;document.querySelectorAll('#biomes button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.b===b)});
+ var di=b==='alpine'?0:1;$('#scenery').innerHTML='<svg viewBox="0 0 1440 320" preserveAspectRatio="none">'+BIOMES[b].L.map(function(d,i){return '<g class="ly" data-i="'+i+'"><path d="'+d+'" style="fill:var(--h'+'ABC'[i]+')"/>'+(i===di?decor(b):'')+'</g>'}).join('')+'</svg>';
+ requestAnimationFrame(function(){requestAnimationFrame(updScenery)})}
+$('#biomes').onclick=function(e){var b=e.target.closest('button');if(b)setBiome(b.dataset.b)};
+function setView(v){$('.bento').hidden=v!=='bento';$('#dash').hidden=v!=='dash';document.querySelectorAll('#views button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.v===v)})}
+$('#views').onclick=function(e){var b=e.target.closest('button');if(b)setView(b.dataset.v)};
+var rng='30',st='all';
+function renderDash(){
+ var A=lastN(90).filter(function(x){return x[1]!=null}),T=total(),best=A.reduce(function(m,x){return x[1]>m[1]?x:m},[null,0]),streak=0;
+ for(var i=data[TK]>=GOAL?0:1;i<90;i++){var d=new Date(today);d.setDate(d.getDate()-i);if((data[key(d)]||0)>=GOAL)streak++;else break}
+ var days=rng==='all'?90:+rng,R=lastN(days).filter(function(x){return x[1]!=null}),rate=R.length?Math.round(R.filter(function(x){return x[1]>=GOAL}).length/R.length*100):0;
+ $('#kp').innerHTML=[['Best day',fmt(best[1]),best[0]?best[0].toLocaleDateString('en-US',{month:'short',day:'numeric'}):''],['Current streak',streak,'days at goal'],['Distance',fmt(T/1300),'km walked, approx.'],['Goal rate',rate+'%','last '+days+' days']].map(function(k){return '<div class="tile kp"><small>'+k[0]+'</small><div class="big">'+k[1]+'</div><small>'+k[2]+'</small></div>'}).join('');
+ var L=lastN(30).reverse(),w=20,s='',pts=[],Y=function(v){return 150-v/16000*140};
+ L.forEach(function(x,i){var v=x[1]||0;s+='<rect x="'+(i*w+3)+'" y="'+Y(v)+'" width="'+(w-6)+'" height="'+(150-Y(v))+'" rx="3" style="fill:var(--'+(v>=GOAL?'g1':'g3')+')"/>';var sg=L.slice(Math.max(0,i-6),i+1).map(function(y){return y[1]||0});pts.push((i*w+w/2)+','+Y(sg.reduce(function(a,b){return a+b},0)/sg.length))});
+ $('#trend').innerHTML=s+'<line x1="0" x2="600" y1="'+Y(GOAL)+'" y2="'+Y(GOAL)+'" stroke="var(--g2)" stroke-dasharray="4 4"/><polyline points="'+pts.join(' ')+'" fill="none" stroke="var(--pink)" stroke-width="2.5"/>';
+ $('#tb').innerHTML=R.filter(function(x){return st==='all'||(st==='reached')===(x[1]>=GOAL)}).map(function(x){var ok=x[1]>=GOAL;return '<tr><td>'+x[0].toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</td><td><span class="pill '+(ok?'':'low')+'">'+(ok?'Reached':'Almost there')+'</span></td><td class="r"><b>'+fmt(x[1])+'</b></td><td class="r">'+Math.round(x[1]/GOAL*100)+'%</td><td class="r"><button class="eb" data-k="'+key(x[0])+'">Edit</button></td></tr>'}).join('')||'<tr><td colspan="5" class="lbl">No entries match these filters.</td></tr>'}
+$('#rng').onchange=function(){rng=this.value;renderDash()};$('#st').onchange=function(){st=this.value;renderDash()};
+$('#tb').onclick=function(e){var b=e.target.closest('.eb');if(!b)return;sel=b.dataset.k;var p=sel.split('-');view=new Date(+p[0],p[1]-1,1);setView('bento');renderCal();$('.cal').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})};
+var basePT=placeTrail,baseRF=refresh;
+placeTrail=function(a){basePT(a);updScenery();lockBiomes();var s=$('.tscroll');s.scrollLeft=shown*s.scrollWidth-s.clientWidth/2};
+refresh=function(){baseRF();renderDash()};
+addEventListener('scroll',function(){var y=scrollY;document.querySelectorAll('.ly').forEach(function(g){g.style.transform='translateY('+Math.min(y*.03*(1+ +g.dataset.i),40)+'px)'})},{passive:true});
+var mxp=0;
+function px(){if(reduce)return;var sy=scrollY;document.querySelectorAll('#trail .px').forEach(function(g){var r=+g.dataset.r;g.setAttribute('transform','translate('+Math.max(-70,Math.min(70,-sy*r*.5-mxp*r*300))+','+Math.min(sy*r*.25,24)+')')})}
+addEventListener('scroll',px,{passive:true});
+addEventListener('pointermove',function(e){mxp=e.clientX/innerWidth-.5;px()});
+function lockBiomes(){var n=Math.min(Math.floor(total()/STEP),HILLS);
+ document.querySelectorAll('#biomes button').forEach(function(b){var k=b.dataset.b,m=k==='meadow',lk=!m&&n<HILLS;b.disabled=lk;
+  b.textContent=BIOMES[k].n+(lk?' \uD83D\uDD12':m?(n>=HILLS?' \u2713':' '+n+'/'+HILLS):'');
+  b.title=lk?'Unlocks when you complete the Meadow ('+n+' of '+HILLS+' hills)':m&&n<HILLS?n+' of '+HILLS+' hills unlocked':''})}
+setBiome('meadow');renderDash();
+buildTrail();renderSum();renderToday();renderWeek();renderEnts();renderBoard();renderCal();placeTrail(true);
+})();
+</script>
+</body>
+</html>
