@@ -1,12 +1,19 @@
-import type { Member, StepEntry } from "../challenge";
+import { biomes, type BiomeId, type Member, type StepEntry } from "../challenge";
 import { supabase } from "./client";
 
 const PAGE = 1000;
 
+const toBiome = (value: string): BiomeId => biomes.find((biome) => biome === value) ?? "meadow";
+
 export async function listMembers(): Promise<Member[]> {
-  const { data, error } = await supabase.from("profiles").select("id, display_name").order("display_name");
+  const { data, error } = await supabase.from("profiles").select("id, display_name, biome").order("display_name");
   if (error) throw new Error(error.message);
-  return data.map((row) => ({ id: row.id, name: row.display_name }));
+  return data.map((row) => ({ id: row.id, name: row.display_name, biome: toBiome(row.biome) }));
+}
+
+export async function setBiome(userId: string, biome: BiomeId): Promise<string | null> {
+  const { error } = await supabase.from("profiles").update({ biome }).eq("id", userId);
+  return error ? error.message : null;
 }
 
 // PostgREST caps each response, so read the table in pages.

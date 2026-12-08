@@ -22,14 +22,14 @@ function pointAt(fraction: number) {
   return pointOn(measure, fraction);
 }
 
-export function Journey({ entries, members, userId, biome, onBiome }: {
-  entries: StepEntry[]; members: Member[]; userId: string; biome: Biome; onBiome: (biome: Biome) => void;
+export function Journey({ entries, members, userId, biome, start, onBiome }: {
+  entries: StepEntry[]; members: Member[]; userId: string; biome: Biome; start: Biome; onBiome: (biome: Biome) => void;
 }) {
   const mine = entries.filter((entry) => entry.userId === userId).sort((a, b) => a.date.localeCompare(b.date));
   const total = mine.reduce((sum, entry) => sum + entry.steps, 0);
   const hills = Math.min(Math.floor(total / 100000), 6);
   const unlocked = hills === 6;
-  const activeBiome: Biome = unlocked ? biome : "meadow";
+  const activeBiome: Biome = biome;
   const reachedDates: string[] = [];
   let accumulated = 0;
   for (const entry of mine) {
@@ -114,14 +114,14 @@ export function Journey({ entries, members, userId, biome, onBiome }: {
     </section>
 
     <section className="tile jbio" aria-labelledby="biome-title">
-      <h2 id="biome-title"><span>Biomes</span><span className="lbl small-label">Finish the Meadow to unlock the rest</span></h2>
+      <h2 id="biome-title"><span>Biomes</span><span className="lbl small-label">Finish your first biome to unlock the rest</span></h2>
       <div className="pbar2 biome-progress"><i style={{ width: `${Math.min(100, total / 600000 * 100)}%` }} /></div>
       <div className="bgrid">{(Object.keys(biomeColors) as Biome[]).map((id) => {
-        const locked = id !== "meadow" && !unlocked;
+        const locked = id !== start && !unlocked;
         return <button type="button" className="bcard" key={id} disabled={locked} aria-pressed={activeBiome === id} onClick={() => onBiome(id)}>
-          <span className="bcard-title">{id[0].toUpperCase() + id.slice(1)}{locked ? <LockKeyhole size={14} aria-label="Locked" /> : id === "meadow" && unlocked ? <Check size={15} aria-label="Complete" /> : null}</span>
+          <span className="bcard-title">{id[0].toUpperCase() + id.slice(1)}{locked ? <LockKeyhole size={14} aria-label="Locked" /> : id === start && unlocked ? <Check size={15} aria-label="Complete" /> : null}</span>
           <span className="sws" aria-hidden="true">{biomeColors[id].map((color) => <i key={color} style={{ background: color }} />)}</span>
-          <small>{id === "meadow" ? unlocked ? "Complete" : `${hills} of 6 hills` : locked ? "Unlocks after the Meadow" : "Unlocked"}</small>
+          <small>{id === start ? unlocked ? "Complete" : `${hills} of 6 hills` : locked ? `Unlocks after the ${start[0].toUpperCase() + start.slice(1)}` : "Unlocked"}</small>
         </button>;
       })}</div>
     </section>

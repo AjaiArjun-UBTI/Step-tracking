@@ -7,7 +7,7 @@ import {
   type Member, type StepEntry,
 } from "@/lib/challenge";
 import { supabase } from "@/lib/supabase/client";
-import { getGoal, listEntries, listMembers, setGoal, upsertEntry } from "@/lib/supabase/data";
+import { getGoal, listEntries, listMembers, setBiome, setGoal, upsertEntry } from "@/lib/supabase/data";
 import { Scenery, Trail, HILLS, STEP, biomeNames, type Biome } from "./trail";
 import { AmbientEffects } from "./ambient";
 import { Journey } from "./journey";
@@ -17,15 +17,17 @@ type Loaded = { userId: string; members: Member[]; entries: StepEntry[]; goal: n
 
 const initials = (name: string) => name.split(" ").map((part) => part[0]).join("");
 
-function Dashboard({ member, members, entries, goal, onSave, onGoal, onSignOut }: {
+function Dashboard({ member, members, entries, goal, onSave, onGoal, onBiome, onSignOut }: {
   member: Member; members: Member[]; entries: StepEntry[]; goal: number;
   onSave: (date: string, steps: number) => Promise<string | null>;
   onGoal: (goal: number) => Promise<string | null>;
+  onBiome: (biome: Biome) => Promise<string | null>;
   onSignOut: () => void;
 }) {
   const today = dateKey(new Date());
   const [view, setView] = useState<"bento" | "journey">("bento");
-  const [chosenBiome, setBiome] = useState<Biome>("meadow");
+  const [chosenBiome, setChosenBiome] = useState<Biome>(member.biome);
+  const [biomeError, setBiomeError] = useState("");
   const [week, setWeek] = useState(weekStart(today));
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
@@ -34,7 +36,17 @@ function Dashboard({ member, members, entries, goal, onSave, onGoal, onSignOut }
   const byDate = new Map(mine.map((entry) => [entry.date, entry]));
   const total = mine.reduce((sum, entry) => sum + entry.steps, 0);
   const hills = Math.min(Math.floor(total / STEP), HILLS);
-  const biome: Biome = hills >= HILLS ? chosenBiome : "meadow";
+  const start: Biome = member.biome;
+  const biome: Biome = hills >= HILLS ? chosenBiome : start;
+
+  async function pickBiome(next: Biome) {
+    if (next === biome) return;
+    const previous = chosenBiome;
+    setChosenBiome(next);
+    const failure = await onBiome(next);
+    setBiomeError(failure ?? "");
+    if (failure) setChosenBiome(previous);
+  }
   const ranking = leaderboard(entries, week, members);
   const myRow = ranking.find((row) => row.id === member.id)!;
   const weekDays = dailyActivity(entries, member.id, week, 7);
@@ -89,10 +101,10 @@ function Dashboard({ member, members, entries, goal, onSave, onGoal, onSignOut }
         <div className="ctl">
           <div className="seg" role="group" aria-label="Biome">
             {(Object.keys(biomeNames) as Biome[]).map((id) => {
-              const locked = id !== "meadow" && hills < HILLS;
-              return <button type="button" key={id} aria-pressed={biome === id} disabled={locked} onClick={() => setBiome(id)}
-                title={locked ? `Unlocks when you complete the Meadow (${hills} of ${HILLS} hills)` : undefined}>
-                {biomeNames[id]}{locked ? " \u{1F512}" : id === "meadow" ? (hills >= HILLS ? " \u2713" : ` ${hills}/${HILLS}`) : ""}
+              const locked = id !== start && hills < HILLS;
+              return <button type="button" key={id} aria-pressed={biome === id} disabled={locked} onClick={() => pickBiome(id)}
+                title={locked ? `Unlocks when you complete the ${biomeNames[start]} (${hills} of ${HILLS} hills)` : undefined}>
+                {biomeNames[id]}{locked ? " \u{1F512}" : hills >= HILLS ? (biome === id ? " \u2713" : "") : ` ${hills}/${HILLS}`}
               </button>;
             })}
           </div>
@@ -102,6 +114,7 @@ function Dashboard({ member, members, entries, goal, onSave, onGoal, onSignOut }
       </header>
       <div className="hello"><h1>Hey, {member.name.split(" ")[0]}. Keep moving.</h1>
         <span className="datepill">{new Date(`${today}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
+      {biomeError && <p className="err" role="alert">{biomeError}</p>}
       {view === "bento" ? <>
         <Trail total={total} mates={mates} biome={biome} />
         <SummaryTiles total={myRow.total} logged={myRow.days} goalDays={goalDays} goal={goal} />
@@ -112,7 +125,7 @@ function Dashboard({ member, members, entries, goal, onSave, onGoal, onSignOut }
         <BoardTile rows={ranking} userId={member.id} />
         <HistoryTile entries={mine} goal={goal} today={today} onEdit={editDate} />
         </main>
-      </> : <Journey entries={entries} members={members} userId={member.id} biome={biome} onBiome={setBiome} />}
+      </> : <Journey entries={entries} members={members} userId={member.id} biome={biome} start={start} onBiome={pickBiome} />}
     </div>
   </>;
 }
@@ -170,8 +183,15 @@ export default function Home() {
       if (!failure) setLoaded((current) => current && { ...current, goal });
       return failure;
     };
+    const onBiome = async (biome: Biome) => {
+      const failure = await setBiome(user.id, biome);
+      if (!failure) setLoaded((current) => current && {
+        ...current, members: current.members.map((item) => item.id === user.id ? { ...item, biome } : item),
+      });
+      return failure;
+    };
     return <Dashboard key={member.id} member={member} members={data.members} entries={data.entries} goal={data.goal}
-      onSave={onSave} onGoal={onGoal} onSignOut={() => { setLoaded(null); supabase.auth.signOut(); }} />;
+      onSave={onSave} onGoal={onGoal} onBiome={onBiome} onSignOut={() => { setLoaded(null); supabase.auth.signOut(); }} />;
   }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
@@ -187,7 +207,8 @@ export default function Home() {
       if (failure) setError(failure.message);
     } else {
       const displayName = String(form.get("name")).trim();
-      const { data, error: failure } = await supabase.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
+      const startBiome = String(form.get("biome"));
+      const { data, error: failure } = await supabase.auth.signUp({ email, password, options: { data: { display_name: displayName, biome: startBiome } } });
       if (failure) setError(failure.message);
       else if (!data.session) setNotice("Check your email to confirm your account, then sign in.");
     }
@@ -202,6 +223,10 @@ export default function Home() {
       {signup && <>
         <label className="lbl" htmlFor="name">Display name</label>
         <input id="name" name="name" type="text" autoComplete="name" required maxLength={60} />
+        <label className="lbl" htmlFor="biome">Starting biome</label>
+        <select id="biome" name="biome" defaultValue="meadow">
+          {(Object.keys(biomeNames) as Biome[]).map((id) => <option key={id} value={id}>{biomeNames[id]}</option>)}
+        </select>
       </>}
       <label className="lbl" htmlFor="email">Email</label>
       <input id="email" name="email" type="email" autoComplete="email" required />

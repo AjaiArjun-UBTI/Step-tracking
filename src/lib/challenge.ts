@@ -1,4 +1,6 @@
-export type Member = { id: string; name: string };
+export const biomes = ["meadow", "forest", "desert", "beach", "snow"] as const;
+export type BiomeId = (typeof biomes)[number];
+export type Member = { id: string; name: string; biome: BiomeId };
 export type StepEntry = { id: string; userId: string; date: string; steps: number };
 
 export function dateKey(date: Date): string {
