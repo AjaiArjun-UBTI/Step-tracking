@@ -1,60 +1,41 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import type { User } from "@supabase/supabase-js";
 import {
-  dailyActivity, dateKey, leaderboard, members, readEntries, saveEntry, shiftDate, weekStart,
+  dailyActivity, dateKey, leaderboard, shiftDate, validateEntry, weekStart,
   type Member, type StepEntry,
 } from "@/lib/challenge";
+import { supabase } from "@/lib/supabase/client";
+import { getGoal, listEntries, listMembers, setGoal, upsertEntry } from "@/lib/supabase/data";
 import { Scenery, Trail, HILLS, STEP, biomeNames, type Biome } from "./trail";
-import { BoardTile, CalendarTile, DashboardView, EntriesTile, SummaryTiles, TodayTile, WeekTile } from "./tiles";
+import { AmbientEffects } from "./ambient";
+import { Journey } from "./journey";
+import { BoardTile, CalendarTile, DayCard, HistoryTile, SummaryTiles, WeekTile } from "./tiles";
 
-const entriesKey = "step-tracking.entries.v1";
-const sessionKey = "step-tracking.member.v1";
-const changeEvent = "step-tracking-change";
-
-function subscribe(notify: () => void) {
-  window.addEventListener("storage", notify);
-  window.addEventListener(changeEvent, notify);
-  return () => {
-    window.removeEventListener("storage", notify);
-    window.removeEventListener(changeEvent, notify);
-  };
-}
-
-function entriesSnapshot() {
-  try { return localStorage.getItem(entriesKey) ?? "[]"; }
-  catch { return "unavailable"; }
-}
-
-function sessionSnapshot() {
-  try { return sessionStorage.getItem(sessionKey) ?? ""; }
-  catch { return ""; }
-}
-
-function serverSnapshot() { return null; }
+type Loaded = { userId: string; members: Member[]; entries: StepEntry[]; goal: number };
 
 const initials = (name: string) => name.split(" ").map((part) => part[0]).join("");
 
-function Dashboard({ member, entries, onSignOut }: { member: Member; entries: StepEntry[]; onSignOut: () => void }) {
+function Dashboard({ member, members, entries, goal, onSave, onGoal, onSignOut }: {
+  member: Member; members: Member[]; entries: StepEntry[]; goal: number;
+  onSave: (date: string, steps: number) => Promise<string | null>;
+  onGoal: (goal: number) => Promise<string | null>;
+  onSignOut: () => void;
+}) {
   const today = dateKey(new Date());
-  const [view, setView] = useState<"bento" | "dash">("bento");
+  const [view, setView] = useState<"bento" | "journey">("bento");
   const [chosenBiome, setBiome] = useState<Biome>("meadow");
   const [week, setWeek] = useState(weekStart(today));
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
-  const goalKey = `step-tracking.goal.${member.id}.v1`;
-  const rawGoal = useSyncExternalStore(subscribe, () => {
-    try { return localStorage.getItem(goalKey) ?? "8000"; }
-    catch { return "8000"; }
-  }, () => "8000");
-  const goal = Number.isSafeInteger(Number(rawGoal)) && Number(rawGoal) > 0 && Number(rawGoal) <= 100000 ? Number(rawGoal) : 8000;
 
   const mine = entries.filter((entry) => entry.userId === member.id);
   const byDate = new Map(mine.map((entry) => [entry.date, entry]));
   const total = mine.reduce((sum, entry) => sum + entry.steps, 0);
   const hills = Math.min(Math.floor(total / STEP), HILLS);
   const biome: Biome = hills >= HILLS ? chosenBiome : "meadow";
-  const ranking = leaderboard(entries, week);
+  const ranking = leaderboard(entries, week, members);
   const myRow = ranking.find((row) => row.id === member.id)!;
   const weekDays = dailyActivity(entries, member.id, week, 7);
   const goalDays = weekDays.filter((day) => day.logged && day.steps >= goal).length;
@@ -78,31 +59,15 @@ function Dashboard({ member, entries, onSignOut }: { member: Member; entries: St
     return () => window.removeEventListener("pointermove", move);
   }, []);
 
-  function commit(input: { id?: string; date: string; steps: number }): string | null {
-    try {
-      const next = saveEntry(readEntries(entriesSnapshot()), sessionSnapshot(), input);
-      localStorage.setItem(entriesKey, JSON.stringify(next));
-      window.dispatchEvent(new Event(changeEvent));
-      return null;
-    } catch (failure) {
-      return failure instanceof Error ? failure.message : "Unable to save steps. Please try again.";
-    }
-  }
-
-  function addToday(amount: number) {
-    const existing = byDate.get(today);
-    const failure = commit({ id: existing?.id, date: today, steps: (existing?.steps ?? 0) + amount });
-    if (!failure) { setSelected(today); setMonth(today.slice(0, 7)); setWeek(weekStart(today)); }
+  async function saveDay(date: string, steps: number) {
+    const failure = await onSave(date, steps);
+    if (!failure) { setMonth(date.slice(0, 7)); setWeek(weekStart(date)); }
     return failure;
   }
 
   function updateGoal(next: number) {
-    if (!Number.isSafeInteger(next) || next < 1 || next > 100000) return "Enter a whole number between 1 and 100,000.";
-    try {
-      localStorage.setItem(goalKey, String(next));
-      window.dispatchEvent(new Event(changeEvent));
-      return null;
-    } catch { return "Unable to save your goal. Check browser storage permissions."; }
+    if (!Number.isSafeInteger(next) || next < 1 || next > 100000) return Promise.resolve("Enter a whole number between 1 and 100,000.");
+    return onGoal(next);
   }
 
   function editDate(date: string) {
@@ -110,21 +75,18 @@ function Dashboard({ member, entries, onSignOut }: { member: Member; entries: St
     setMonth(date.slice(0, 7));
     setWeek(weekStart(date));
     setView("bento");
-    requestAnimationFrame(() => document.getElementById("calendar")?.scrollIntoView({
+    requestAnimationFrame(() => document.getElementById("day-card")?.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start",
     }));
   }
 
   return <>
     <Scenery biome={biome} hills={hills} />
+    <AmbientEffects biome={biome} />
     <div className="wrap">
       <header>
         <div className="brand"><div className="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2d6a3e" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h4l3-8 5 16 3-8h5" /></svg></div>Step Tracking</div>
         <div className="ctl">
-          <div className="seg" role="group" aria-label="View">
-            <button type="button" aria-pressed={view === "bento"} onClick={() => setView("bento")}>Bento</button>
-            <button type="button" aria-pressed={view === "dash"} onClick={() => setView("dash")}>Dashboard</button>
-          </div>
           <div className="seg" role="group" aria-label="Biome">
             {(Object.keys(biomeNames) as Biome[]).map((id) => {
               const locked = id !== "meadow" && hills < HILLS;
@@ -134,65 +96,124 @@ function Dashboard({ member, entries, onSignOut }: { member: Member; entries: St
               </button>;
             })}
           </div>
-          <div className="me"><span className="badge">Local demo</span><span className="av">{initials(member.name)}</span>{member.name}
+          <div className="me"><span className="av">{initials(member.name)}</span>{member.name}
             <button type="button" className="eb" onClick={onSignOut}>Sign out</button></div>
         </div>
       </header>
       <div className="hello"><h1>Hey, {member.name.split(" ")[0]}. Keep moving.</h1>
         <span className="datepill">{new Date(`${today}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
-      <Trail total={total} mates={mates} />
-      <SummaryTiles total={myRow.total} logged={myRow.days} goalDays={goalDays} rank={myRow.total ? myRow.rank : null} goal={goal} teamSize={members.length} />
-      {view === "bento" ? <main className="bento">
-        <TodayTile steps={byDate.get(today)?.steps ?? 0} goal={goal} onAdd={addToday} onGoal={updateGoal} />
-        <CalendarTile byDate={byDate} today={today} goal={goal} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} onSave={commit} />
+      {view === "bento" ? <>
+        <Trail total={total} mates={mates} biome={biome} />
+        <SummaryTiles total={myRow.total} logged={myRow.days} goalDays={goalDays} goal={goal} />
+        <main className="bento">
+        <DayCard date={selected} today={today} steps={byDate.get(selected)?.steps} goal={goal} onSave={saveDay} onGoal={updateGoal} onToday={() => { setSelected(today); setMonth(today.slice(0, 7)); setWeek(weekStart(today)); }} />
+        <CalendarTile byDate={byDate} today={today} goal={goal} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
         <WeekTile start={week} entries={entries} userId={member.id} goal={goal} today={today} onShift={(delta) => setWeek(shiftDate(week, delta))} />
         <BoardTile rows={ranking} userId={member.id} />
-        <EntriesTile entries={mine} goal={goal} onEdit={editDate} />
-      </main> : <DashboardView entries={mine} userId={member.id} goal={goal} today={today} onEdit={editDate} />}
+        <HistoryTile entries={mine} goal={goal} today={today} onEdit={editDate} />
+        </main>
+      </> : <Journey entries={entries} members={members} userId={member.id} biome={biome} onBiome={setBiome} />}
     </div>
   </>;
 }
 
 export default function Home() {
-  const raw = useSyncExternalStore(subscribe, entriesSnapshot, serverSnapshot);
-  const session = useSyncExternalStore(subscribe, sessionSnapshot, serverSnapshot);
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
-  if (raw === null || session === null) return <main className="login"><h1>Step Tracking</h1><p role="status">Loading...</p></main>;
-  let entries: StepEntry[];
-  try { entries = readEntries(raw); }
-  catch {
-    return <main className="login"><h1>Step Tracking</h1><p role="alert" className="err">Saved entries could not be loaded. Enable browser storage or restore valid data for this site, then reload. Your existing data has not been overwritten.</p></main>;
+  const [notice, setNotice] = useState("");
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setAuthReady(true); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    Promise.all([listMembers(), listEntries(), getGoal(userId)])
+      .then(([members, entries, goal]) => { if (!cancelled) { setLoadError(""); setLoaded({ userId, members, entries, goal }); } })
+      .catch((failure: unknown) => { if (!cancelled) setLoadError(failure instanceof Error ? failure.message : "Unable to load data."); });
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  const refreshEntries = useCallback(async () => {
+    const entries = await listEntries();
+    setLoaded((current) => current && { ...current, entries });
+  }, []);
+
+  if (!authReady) return <main className="login"><h1>Step Tracking</h1><p role="status">Loading...</p></main>;
+
+  if (user) {
+    const data = loaded?.userId === user.id ? loaded : null;
+    const member = data?.members.find((candidate) => candidate.id === user.id);
+    if (loadError) return <main className="login"><h1>Step Tracking</h1><p role="alert" className="err">{loadError}</p><button type="button" className="eb" onClick={() => supabase.auth.signOut()}>Sign out</button></main>;
+    if (!data) return <main className="login"><h1>Step Tracking</h1><p role="status">Loading...</p></main>;
+    if (!member) return <main className="login"><h1>Step Tracking</h1><p role="alert" className="err">Your profile was not found.</p><button type="button" className="eb" onClick={() => supabase.auth.signOut()}>Sign out</button></main>;
+
+    const onSave = async (date: string, steps: number) => {
+      const invalid = validateEntry({ date, steps });
+      if (invalid) return invalid;
+      const failure = await upsertEntry(user.id, date, steps);
+      if (failure) return failure;
+      try { await refreshEntries(); } catch { return "Saved, but the latest data could not be reloaded."; }
+      return null;
+    };
+    const onGoal = async (goal: number) => {
+      const failure = await setGoal(user.id, goal);
+      if (!failure) setLoaded((current) => current && { ...current, goal });
+      return failure;
+    };
+    return <Dashboard key={member.id} member={member} members={data.members} entries={data.entries} goal={data.goal}
+      onSave={onSave} onGoal={onGoal} onSignOut={() => { setLoaded(null); supabase.auth.signOut(); }} />;
   }
-  const member = members.find((candidate) => candidate.id === session);
-  function signOut() {
-    try {
-      sessionStorage.removeItem(sessionKey);
-      window.dispatchEvent(new Event(changeEvent));
-      setError("");
-    } catch { setError("Unable to sign out. Check browser storage permissions."); }
-  }
-  if (member) return <><Dashboard key={member.id} member={member} entries={entries} onSignOut={signOut} />{error && <p className="err" role="alert">{error}</p>}</>;
-  function signIn(event: FormEvent<HTMLFormElement>) {
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const userId = String(new FormData(event.currentTarget).get("member"));
-    if (!members.some((candidate) => candidate.id === userId)) return;
-    try {
-      sessionStorage.setItem(sessionKey, userId);
-      window.dispatchEvent(new Event(changeEvent));
-      setError("");
-    } catch { setError("Enable browser storage to sign in."); }
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email")).trim();
+    const password = String(form.get("password"));
+    setBusy(true);
+    setError("");
+    setNotice("");
+    if (mode === "signin") {
+      const { error: failure } = await supabase.auth.signInWithPassword({ email, password });
+      if (failure) setError(failure.message);
+    } else {
+      const displayName = String(form.get("name")).trim();
+      const { data, error: failure } = await supabase.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
+      if (failure) setError(failure.message);
+      else if (!data.session) setNotice("Check your email to confirm your account, then sign in.");
+    }
+    setBusy(false);
   }
+
+  const signup = mode === "signup";
   return <main className="login">
-    <div className="login-heading"><div className="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2d6a3e" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h4l3-8 5 16 3-8h5" /></svg></div><h1>Step Tracking</h1><span className="badge">Local demo</span></div>
-    <form onSubmit={signIn} className="tile login-form">
-      <h2>Welcome back.</h2>
-      <label className="lbl" htmlFor="member">Demo account</label>
-      <select id="member" name="member" defaultValue="" required>
-        <option value="" disabled>Select your account</option>
-        {members.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name} ({candidate.email})</option>)}
-      </select>
-      <button className="btn" type="submit">Sign in</button>
+    <div className="login-heading"><div className="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2d6a3e" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h4l3-8 5 16 3-8h5" /></svg></div><h1>Step Tracking</h1></div>
+    <form onSubmit={submitAuth} className="tile login-form">
+      <h2>{signup ? "Create your account." : "Welcome back."}</h2>
+      {signup && <>
+        <label className="lbl" htmlFor="name">Display name</label>
+        <input id="name" name="name" type="text" autoComplete="name" required maxLength={60} />
+      </>}
+      <label className="lbl" htmlFor="email">Email</label>
+      <input id="email" name="email" type="email" autoComplete="email" required />
+      <label className="lbl" htmlFor="password">Password</label>
+      <input id="password" name="password" type="password" autoComplete={signup ? "new-password" : "current-password"} required minLength={6} />
+      <button className="btn" type="submit" disabled={busy}>{signup ? "Sign up" : "Sign in"}</button>
       {error && <p role="alert" className="err">{error}</p>}
+      {notice && <p role="status" className="ok">{notice}</p>}
     </form>
+    <button type="button" className="eb sample-btn" onClick={() => { setMode(signup ? "signin" : "signup"); setError(""); setNotice(""); }}>
+      {signup ? "Have an account? Sign in" : "New here? Create an account"}
+    </button>
   </main>;
 }
+

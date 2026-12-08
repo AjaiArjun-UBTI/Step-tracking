@@ -1,9 +1,8 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { dailyActivity, dateKey, shiftDate, type StepEntry } from "@/lib/challenge";
+import { dailyActivity, shiftDate, type StepEntry } from "@/lib/challenge";
 
-type Save = (input: { id?: string; date: string; steps: number }) => string | null;
 type Row = { id: string; name: string; total: number; days: number; rank: number };
 
 const fmt = (value: number) => Math.round(value).toLocaleString("en-US");
@@ -22,52 +21,74 @@ function Ring({ size, pct, stroke }: { size: number; pct: number; stroke: number
   </svg>;
 }
 
-export function SummaryTiles({ total, logged, goalDays, rank, goal, teamSize }: {
-  total: number; logged: number; goalDays: number; rank: number | null; goal: number; teamSize: number;
+export function SummaryTiles({ total, logged, goalDays, goal }: {
+  total: number; logged: number; goalDays: number; goal: number;
 }) {
   return <section className="sum" aria-label="Summary">
     <div className="tile"><small>Steps this week</small><span className="big">{fmt(total)}</span><small>{logged} of 7 days logged</small></div>
     <div className="tile"><small>Daily average</small><span className="big">{fmt(logged ? total / logged : 0)}</span><small>steps per logged day</small></div>
-    <div className="tile"><small>Team rank</small><span className="big">{rank ? `#${rank}` : "-"}<span className="unit">of {teamSize}</span></span><small>Better together</small></div>
+    <div className="tile"><small>Distance</small><span className="big">{(total / 1300).toFixed(1)}<span className="unit">km</span></span><small>about 1,300 steps per km</small></div>
     <div className="tile"><small>Goal days</small><span className="big">{goalDays}<span className="unit">/ 7</span></span><small>{fmt(goal)} steps per day</small></div>
   </section>;
 }
 
-export function TodayTile({ steps, goal, onAdd, onGoal }: {
-  steps: number; goal: number; onAdd: (amount: number) => string | null; onGoal: (goal: number) => string | null;
-}) {
+function StepForm({ date, steps, onSave }: { date: string; steps?: number; onSave: (date: string, steps: number) => Promise<string | null> }) {
+  const [mode, setMode] = useState<"add" | "set">("add");
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
-  const [goalError, setGoalError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const adding = mode === "add" || steps === undefined;
 
-  function add(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = Number(amount);
-    if (!Number.isSafeInteger(value) || value <= 0) { setError("Enter a whole number of steps above 0."); return; }
-    const failure = onAdd(value);
+    const value = adding ? Number(amount) : Number(new FormData(event.currentTarget).get("total"));
+    if (!Number.isSafeInteger(value) || value < (adding ? 1 : 0)) { setError(adding ? "Enter a whole number of steps above 0." : "Enter a whole number of steps, 0 or more."); setNotice(""); return; }
+    setBusy(true);
+    const failure = await onSave(date, adding ? (steps ?? 0) + value : value);
+    setBusy(false);
     setError(failure ?? "");
+    setNotice(failure ? "" : steps === undefined ? "Steps added." : adding ? "Steps added." : "Total updated.");
     if (!failure) setAmount("");
   }
   function chip(value: number) { setError(""); setAmount(String((Number(amount) || 0) + value)); }
-  function saveGoal(event: FormEvent<HTMLFormElement>) {
+
+  return <form onSubmit={submit} className="add-form">
+    {steps !== undefined && <div className="seg mode-seg" role="group" aria-label="Entry mode">
+      <button type="button" aria-pressed={adding} onClick={() => { setMode("add"); setError(""); }}>Add steps</button>
+      <button type="button" aria-pressed={!adding} onClick={() => { setMode("set"); setError(""); }}>Edit total</button>
+    </div>}
+    <label className="lbl" htmlFor="amount">{adding ? "Steps to add" : "Total steps for this day"}</label>
+    {adding
+      ? <input id="amount" type="number" min="1" max="100000" step="1" inputMode="numeric" placeholder="0" value={amount} onChange={(event) => setAmount(event.target.value)} />
+      : <input key={steps} id="amount" name="total" type="number" min="0" max="100000" step="1" inputMode="numeric" defaultValue={steps} required />}
+    {adding && <div className="chips">{[1000, 2500, 5000].map((value) => <button type="button" className="chip" key={value} onClick={() => chip(value)}>+{fmt(value)}</button>)}</div>}
+    <button className="btn" type="submit" disabled={busy}>{adding ? "Add steps" : "Save total"}</button>
+    {error && <p role="alert" className="err">{error}</p>}
+    {notice && <p role="status" className="ok">{notice}</p>}
+  </form>;
+}
+
+export function DayCard({ date, today, steps, goal, onSave, onGoal, onToday }: {
+  date: string; today: string; steps?: number; goal: number;
+  onSave: (date: string, steps: number) => Promise<string | null>; onGoal: (goal: number) => Promise<string | null>; onToday: () => void;
+}) {
+  const [goalError, setGoalError] = useState("");
+  const current = steps ?? 0;
+
+  async function saveGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const failure = onGoal(Number(new FormData(event.currentTarget).get("goal")));
-    setGoalError(failure ?? "");
+    const next = Number(new FormData(event.currentTarget).get("goal"));
+    setGoalError((await onGoal(next)) ?? "");
   }
 
-  return <section className="tile today" aria-labelledby="today-title">
-    <h2 id="today-title">Today</h2>
+  return <section className="tile today" id="day-card" aria-labelledby="today-title">
+    <h2 id="today-title"><span>{date === today ? "Today" : longDate(date)}</span>{date !== today && <button type="button" className="eb" onClick={onToday}>Back to today</button>}</h2>
     <div className="row">
-      <div className="ringwrap"><Ring size={120} pct={steps / goal} stroke={12} /><div className="c"><div>{Math.min(100, Math.round(steps / goal * 100))}%<small>of goal</small></div></div></div>
-      <div><div className="big">{fmt(steps)}</div><div className="lbl">{steps >= goal ? "Goal reached. Everything now is a bonus." : `${fmt(goal - steps)} steps to your goal`}</div></div>
+      <div className="ringwrap"><Ring size={120} pct={current / goal} stroke={12} /><div className="c"><div>{Math.min(100, Math.round(current / goal * 100))}%<small>of goal</small></div></div></div>
+      <div><div className="big">{fmt(current)}</div><div className="lbl">{current >= goal ? "Goal reached. Everything now is a bonus." : `${fmt(goal - current)} steps to your goal`}</div></div>
     </div>
-    <form onSubmit={add} className="add-form">
-      <label className="lbl" htmlFor="amount">Steps to add</label>
-      <input id="amount" type="number" min="1" max="100000" step="1" inputMode="numeric" placeholder="0" value={amount} onChange={(event) => setAmount(event.target.value)} />
-      <div className="chips">{[1000, 2500, 5000].map((value) => <button type="button" className="chip" key={value} onClick={() => chip(value)}>+{fmt(value)}</button>)}</div>
-      <button className="btn" type="submit">Add steps</button>
-      {error && <p role="alert" className="err">{error}</p>}
-    </form>
+    <StepForm key={date} date={date} steps={steps} onSave={onSave} />
     <details className="goalset">
       <summary>Daily goal: {fmt(goal)}</summary>
       <form onSubmit={saveGoal}>
@@ -80,49 +101,19 @@ export function TodayTile({ steps, goal, onAdd, onGoal }: {
   </section>;
 }
 
-function DayDetail({ date, entry, goal, average, today, onSave }: {
-  date: string; entry?: StepEntry; goal: number; average: number; today: string; onSave: Save;
-}) {
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const steps = entry?.steps;
-  const diff = steps !== undefined && average ? Math.round((steps - average) / average * 100) : 0;
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const failure = onSave({ id: entry?.id, date, steps: Number(new FormData(event.currentTarget).get("steps")) });
-    setError(failure ?? "");
-    setNotice(failure ? "" : entry ? "Entry updated." : "Steps added.");
-  }
-
-  return <div className="detail">
-    <div className="ringwrap"><Ring size={84} pct={(steps ?? 0) / goal} stroke={9} /><div className="c small-c">{steps !== undefined ? `${Math.round(steps / goal * 100)}%` : "-"}</div></div>
-    <div className="info">
-      <strong className="detail-title">{longDate(date)}{date === today ? " · Today" : ""}</strong>
-      <div className="lbl">{steps !== undefined ? `${fmt(steps)} steps · ${steps >= goal ? "goal reached" : "almost there"} · ${diff >= 0 ? "+" : ""}${diff}% vs. your average` : "Nothing logged for this day yet."}</div>
-      <form onSubmit={submit}>
-        <label className="sr-only" htmlFor="day-steps">Steps for this day</label>
-        <input id="day-steps" name="steps" type="number" min="0" max="100000" step="1" defaultValue={steps} placeholder="Steps" required />
-        <button className="btn sm" type="submit">{entry ? "Save changes" : "Log this day"}</button>
-      </form>
-      {error && <p role="alert" className="err">{error}</p>}
-      {notice && <p role="status" className="ok">{notice}</p>}
-    </div>
-  </div>;
-}
-
-export function CalendarTile({ byDate, today, goal, month, selected, onMonth, onSelect, onSave }: {
+export function CalendarTile({ byDate, today, goal, month, selected, onMonth, onSelect }: {
   byDate: Map<string, StepEntry>; today: string; goal: number; month: string; selected: string;
-  onMonth: (month: string) => void; onSelect: (date: string) => void; onSave: Save;
+  onMonth: (month: string) => void; onSelect: (date: string) => void;
 }) {
   const grid = useRef<HTMLDivElement>(null);
   const [year, monthIndex] = month.split("-").map(Number);
   const first = new Date(year, monthIndex - 1, 1);
   const count = new Date(year, monthIndex, 0).getDate();
   const offset = (first.getDay() + 6) % 7;
-  const logged = [...byDate.values()];
-  const average = logged.length ? logged.reduce((sum, entry) => sum + entry.steps, 0) / logged.length : 0;
-  const shiftMonth = (delta: number) => onMonth(dateKey(new Date(year, monthIndex - 1 + delta, 1)).slice(0, 7));
+  const shiftMonth = (delta: number) => {
+    const next = new Date(year, monthIndex - 1 + delta, 1);
+    onMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`);
+  };
 
   function keyDown(event: KeyboardEvent) {
     const move = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[event.key];
@@ -152,7 +143,7 @@ export function CalendarTile({ byDate, today, goal, month, selected, onMonth, on
       })}
     </div>
     <div className="legend"><span>Less</span><i className="l1" /><i className="l2" /><i className="l3" /><i className="l4" /><span>More</span><i className="l0 gap-left" /><span>Below goal</span></div>
-    <DayDetail key={`${selected}:${byDate.get(selected)?.steps ?? "none"}`} date={selected} entry={byDate.get(selected)} goal={goal} average={average} today={today} onSave={onSave} />
+    <p className="lbl pad-top">Select a day to log or edit its steps in the card.</p>
   </section>;
 }
 
@@ -177,11 +168,13 @@ export function WeekTile({ start, entries, userId, goal, today, onShift }: {
 }
 
 export function BoardTile({ rows, userId }: { rows: Row[]; userId: string }) {
+  const maximum = Math.max(1, ...rows.map((row) => row.total));
+  const current = rows.find((row) => row.id === userId);
   return <section className="tile board" aria-labelledby="board-title">
-    <h2 id="board-title">Weekly leaderboard</h2>
+    <h2 id="board-title"><span>Weekly leaderboard</span>{current?.total ? <span className="pill">You&apos;re #{current.rank}</span> : null}</h2>
     <ul className="list">{rows.map((row) => <li key={row.id} className={row.id === userId ? "you" : ""}>
       <span className="rank">{row.total ? row.rank : "-"}</span><span className="av">{initials(row.name)}</span>
-      <span>{row.name}{row.id === userId && <> <span className="pill">You</span></>}</span><span className="n">{fmt(row.total)}</span>
+      <span className="who">{row.name}<span className="mb"><i style={{ width: `${row.total / maximum * 100}%` }} /></span></span><span className="n">{fmt(row.total)}</span>
     </li>)}</ul>
     {rows.every((row) => row.total === 0) && <p className="lbl pad-top">No steps logged for this week yet.</p>}
   </section>;
@@ -196,6 +189,34 @@ export function EntriesTile({ entries, goal, onEdit }: { entries: StepEntry[]; g
       <span className="n">{fmt(entry.steps)}</span><button type="button" className="eb" onClick={() => onEdit(entry.date)} aria-label={`Edit steps for ${shortDate(entry.date)}`}>Edit</button>
     </li>) : <li className="lbl">No steps logged yet. Add today&apos;s first steps.</li>}</ul>
   </section>;
+}
+
+export function HistoryTile({ entries, goal, today, onEdit }: { entries: StepEntry[]; goal: number; today: string; onEdit: (date: string) => void }) {
+  const [range, setRange] = useState("30");
+  const [status, setStatus] = useState("all");
+  const byDate = new Map(entries.map((entry) => [entry.date, entry]));
+  const days = Number(range);
+  const window = Array.from({ length: days }, (_, index) => shiftDate(today, -index))
+    .filter((date) => byDate.has(date)).map((date) => byDate.get(date)!);
+  const rows = window.filter((entry) => status === "all" || (status === "reached") === (entry.steps >= goal));
+  return <details className="tile hist">
+    <summary><span>History <span className="pill">{entries.length} days logged</span></span></summary>
+    <div className="filters">
+      <select aria-label="History range" value={range} onChange={(event) => setRange(event.target.value)}>
+        <option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option>
+      </select>
+      <select aria-label="History status" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <option value="all">All</option><option value="reached">Reached</option><option value="almost">Almost there</option>
+      </select>
+    </div>
+    <div className="tw"><table><thead><tr><th>Date</th><th>Status</th><th className="r">Steps</th><th className="r">Of goal</th><th><span className="sr-only">Actions</span></th></tr></thead>
+      <tbody>{rows.length ? rows.map((entry) => <tr key={entry.id}>
+        <td>{shortDate(entry.date)}</td><td><span className={`pill${entry.steps >= goal ? "" : " low"}`}>{entry.steps >= goal ? "Reached" : "Almost there"}</span></td>
+        <td className="r"><b>{fmt(entry.steps)}</b></td><td className="r">{Math.round(entry.steps / goal * 100)}%</td>
+        <td className="r"><button type="button" className="eb" onClick={() => onEdit(entry.date)} aria-label={`Edit steps for ${shortDate(entry.date)}`}>Edit</button></td>
+      </tr>) : <tr><td colSpan={5} className="lbl">No entries match these filters.</td></tr>}</tbody>
+    </table></div>
+  </details>;
 }
 
 export function DashboardView({ entries, userId, goal, today, onEdit }: {

@@ -1,12 +1,5 @@
-export type Member = { id: string; name: string; email: string };
+export type Member = { id: string; name: string };
 export type StepEntry = { id: string; userId: string; date: string; steps: number };
-
-export const members: Member[] = [
-  { id: "alex", name: "Alex Morgan", email: "alex@example.com" },
-  { id: "jordan", name: "Jordan Lee", email: "jordan@example.com" },
-  { id: "sam", name: "Sam Taylor", email: "sam@example.com" },
-  { id: "priya", name: "Priya Shah", email: "priya@example.com" },
-];
 
 export function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -36,7 +29,7 @@ export function dailyActivity(entries: StepEntry[], userId: string, start: strin
   });
 }
 
-export function leaderboard(entries: StepEntry[], week: string) {
+export function leaderboard(entries: StepEntry[], week: string, members: Member[]) {
   const start = weekStart(week);
   const end = shiftDate(start, 6);
   const rows = members.map((member) => {
@@ -55,55 +48,10 @@ export function leaderboard(entries: StepEntry[], week: string) {
   }));
 }
 
-export function saveEntry(
-  entries: StepEntry[],
-  userId: string,
-  input: { id?: string; date: string; steps: number },
-  today = dateKey(new Date()),
-): StepEntry[] {
-  if (!members.some((member) => member.id === userId)) {
-    throw new Error("Sign in before saving steps.");
-  }
-  const existing = input.id ? entries.find((entry) => entry.id === input.id) : undefined;
-  if (input.id && (!existing || existing.userId !== userId)) {
-    throw new Error("You can only edit your own entries.");
-  }
-  if (!isDateKey(input.date) || input.date > today) {
-    throw new Error("Choose a valid date that is not in the future.");
-  }
+export function validateEntry(input: { date: string; steps: number }, today = dateKey(new Date())): string | null {
+  if (!isDateKey(input.date) || input.date > today) return "Choose a valid date that is not in the future.";
   if (!Number.isSafeInteger(input.steps) || input.steps < 0 || input.steps > 100000) {
-    throw new Error("Enter a whole number of steps between 0 and 100,000.");
+    return "Enter a whole number of steps between 0 and 100,000.";
   }
-  if (entries.some((entry) => entry.userId === userId && entry.date === input.date && entry.id !== input.id)) {
-    throw new Error("You already have an entry for this date. Edit that entry instead.");
-  }
-  const entry: StepEntry = {
-    id: existing?.id ?? crypto.randomUUID(),
-    userId,
-    date: input.date,
-    steps: input.steps,
-  };
-  return existing
-    ? entries.map((current) => current.id === existing.id ? entry : current)
-    : [...entries, entry];
-}
-
-export function readEntries(raw: string): StepEntry[] {
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error("Invalid saved entries.");
-  const ids = new Set<string>();
-  const dates = new Set<string>();
-  for (const entry of parsed) {
-    if (
-      !entry || typeof entry !== "object" ||
-      typeof entry.id !== "string" || !entry.id ||
-      !members.some((member) => member.id === entry.userId) ||
-      typeof entry.date !== "string" || !isDateKey(entry.date) ||
-      !Number.isSafeInteger(entry.steps) || entry.steps < 0 || entry.steps > 100000 ||
-      ids.has(entry.id) || dates.has(`${entry.userId}:${entry.date}`)
-    ) throw new Error("Invalid saved entries.");
-    ids.add(entry.id);
-    dates.add(`${entry.userId}:${entry.date}`);
-  }
-  return parsed;
+  return null;
 }
