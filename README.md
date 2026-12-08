@@ -12,15 +12,15 @@ A friendly team step-count challenge.
 
 Next.js App Router project with TypeScript, Tailwind CSS, and ESLint.
 
-- Demo sign-in with four team accounts and sign-out.
+- Email/password sign-up, sign-in and sign-out through Supabase Auth.
 - Daily entries with whole-number steps from 0 to 100,000, no future dates,
 	and one entry per account per day.
 - Monday-to-Sunday leaderboard with week selection, totals, days logged, and
 	shared ranks for ties. Members with zero total steps are shown as unranked.
-- Personal entry history with editing restricted to the signed-in demo account,
-	including validation in the save function.
-- Browser-local persistence across reloads and account switches; each tab has
-	its own session. Other tabs update when saved entries change.
+- Personal entry history with editing restricted to the signed-in account,
+	enforced by Row Level Security in the database.
+- Data is stored in Supabase Postgres (`profiles`, `step_entries`, `goals`), so it is
+	shared across browsers and devices. Changes made elsewhere appear after a reload.
 - "Meadow" interface: a trail with a hill unlocked per 100,000 total steps,
 	teammates shown on the trail, and Meadow/Forest/Desert/Alpine biomes (the
 	other biomes unlock after six hills). Follows the system light/dark setting.
@@ -30,22 +30,24 @@ Next.js App Router project with TypeScript, Tailwind CSS, and ESLint.
 	trend, and a filterable table of entries.
 - Selecting a calendar day (or Edit on an entry) logs or edits that day, for the
 	signed-in member only. A successful day has steps at or above the daily goal.
-- An adjustable daily goal, initially 8,000 steps, saved per demo account in
-	browser storage. Changing the goal re-evaluates all displayed historical days;
+- An adjustable daily goal, initially 8,000 steps, saved per account in the
+	`goals` table. Changing the goal re-evaluates all displayed historical days;
 	historical goal versions are not stored. Zero-step entries are distinct from
 	missing entries, and all charts use real logged data, not sample results.
 
-## Demo Limitations
+## Backend Setup
 
-Sign-in is an account selector, not password-based authentication. Entries are
-stored in localStorage, and the selected account is stored in sessionStorage.
-Anyone with access to this browser can select another demo account or change
-browser data. Ownership checks are functional demo behavior, not a security
-boundary. Data is not shared across browsers or devices.
+The app uses Supabase. Create a project, run the schema (tables, Row Level
+Security policies and the signup trigger) in the SQL Editor, then add
+`.env.local` with:
 
-Database persistence, real authentication, server-enforced authorization, and
-an automated test suite remain for later stages. Domain smoke checks, lint,
-production builds, and browser checks are used to verify this first layer.
+```
+NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable key>
+```
+
+Restart `npm run dev` after changing it. Never put the `service_role` key in
+this app. An automated test suite remains for a later stage.
 
 ## Development
 
